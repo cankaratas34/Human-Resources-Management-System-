@@ -1,0 +1,199 @@
+package hrms.dao;
+
+import hrms.db.DbInit;
+import hrms.domain.Department;
+import hrms.domain.Employee;
+import hrms.domain.Role;
+import hrms.singleton.AppLogger;
+
+import java.sql.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * EmployeeDAO.java
+ * package: hrms.dao
+ * Week 6: DAO Layer + JDBC
+ *
+ * Trigger notes:
+ *   trg_after_employee_insert  -> 4 leave_balance rows created automatically on INSERT
+ *   trg_salary_change          -> audit_logs entry written automatically on salary UPDATE
+ */
+public class EmployeeDAO {
+
+    private final AppLogger    logger  = AppLogger.getInstance();
+    private final DepartmentDAO deptDAO = new DepartmentDAO();
+    private final RoleDAO       roleDAO = new RoleDAO();
+
+    public void save(Employee emp) throws SQLException {
+        String sql = "INSERT INTO employees "
+                + "(first_name, last_name, national_id, email, phone, gender, "
+                + " birth_date, blood_type, address, profile_image_path, "
+                + " hire_date, base_salary, employment_status, "
+                + " department_id, role_id, username, password_hash, "
+                + " system_role, is_active) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+        ps.setString(1,   emp.getFirstName());
+        ps.setString(2,   emp.getLastName());
+        ps.setString(3,   emp.getNationalId());
+        ps.setString(4,   emp.getEmail());
+
+        if (emp.getPhone() != null)   ps.setString(5, emp.getPhone());
+        else                          ps.setNull(5, Types.VARCHAR);
+
+        ps.setString(6,   emp.getGender().toUpperCase());
+        ps.setDate(7,     Date.valueOf(emp.getBirthDate()));
+
+        if (emp.getBloodType() != null) ps.setString(8, emp.getBloodType());
+        else                            ps.setNull(8, Types.VARCHAR);
+
+        if (emp.getAddress() != null)   ps.setString(9, emp.getAddress());
+        else                            ps.setNull(9, Types.VARCHAR);
+
+        if (emp.getProfileImagePath() != null) ps.setString(10, emp.getProfileImagePath());
+        else                                    ps.setNull(10, Types.VARCHAR);
+
+        ps.setDate(11,      Date.valueOf(emp.getHireDate()));
+        ps.setBigDecimal(12, emp.getBaseSalary());
+        ps.setString(13,    emp.getEmploymentStatus().toUpperCase());
+        ps.setLong(14,      emp.getDepartment().getId());
+        ps.setLong(15,      emp.getRole().getId());
+        ps.setString(16,    emp.getUsername());
+        ps.setString(17,    emp.getPasswordHash());
+        ps.setString(18,    emp.getSystemRole().toUpperCase());
+        ps.setBoolean(19,   emp.isActive());
+        ps.executeUpdate();
+
+        ResultSet rs = ps.getGeneratedKeys();
+        if (rs.next()) emp.setId(rs.getLong(1));
+        rs.close(); ps.close();
+
+        // trg_after_employee_insert fires here -> leave_balance rows created automatically
+        logger.logCreate(emp.getId(), "employees",
+                emp.getFullName() + " added [" + emp.getEmploymentStatus() + "]");
+    }
+
+    public void updateManager(Employee emp) throws SQLException {
+        String sql = "UPDATE employees SET manager_id = ? WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        if (emp.getManager() != null) ps.setLong(1, emp.getManager().getId());
+        else                          ps.setNull(1, Types.BIGINT);
+        ps.setLong(2, emp.getId());
+        ps.executeUpdate(); ps.close();
+    }
+
+    // trg_salary_change fires automatically when base_salary changes
+    public void updateSalary(Employee emp) throws SQLException {
+        String sql = "UPDATE employees SET base_salary = ? WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setBigDecimal(1, emp.getBaseSalary());
+        ps.setLong(2, emp.getId());
+        ps.executeUpdate(); ps.close();
+        // Trigger writes audit_log automatically
+    }
+
+    public void softDelete(Long empId, Long actorId) throws SQLException {
+        String sql = "UPDATE employees SET is_active = 0 WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, empId);
+        ps.executeUpdate(); ps.close();
+        logger.logDelete(actorId, "employees", "Soft-deleted id=" + empId);
+    }
+
+    public Employee findById(Long id) throws SQLException {
+        String sql = "SELECT * FROM employees WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, id);
+        ResultSet rs = ps.executeQuery();
+        Employee emp = rs.next() ? mapRow(rs) : null;
+        rs.close(); ps.close();
+        return emp;
+    }
+
+    public Employee findByUsername(String username) throws SQLException {
+        String sql = "SELECT * FROM employees WHERE username = ? AND is_active = 1";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setString(1, username);
+        ResultSet rs = ps.executeQuery();
+        Employee emp = rs.next() ? mapRow(rs) : null;
+        rs.close(); ps.close();
+        return emp;
+    }
+
+    public List<Employee> findAllActive() throws SQLException {
+        String sql = "SELECT * FROM employees WHERE is_active = 1 "
+                   + "ORDER BY last_name, first_name";
+        Connection conn = DbInit.getInstance().getConnection();
+        Statement st = conn.createStatement();
+        ResultSet rs = st.executeQuery(sql);
+        List<Employee> list = new ArrayList<>();
+        while (rs.next()) list.add(mapRow(rs));
+        rs.close(); st.close();
+        return list;
+    }
+
+    public List<Employee> findByDepartment(Long deptId) throws SQLException {
+        String sql = "SELECT * FROM employees WHERE department_id = ? AND is_active = 1";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, deptId);
+        ResultSet rs = ps.executeQuery();
+        List<Employee> list = new ArrayList<>();
+        while (rs.next()) list.add(mapRow(rs));
+        rs.close(); ps.close();
+        return list;
+    }
+
+    // Maps ResultSet row to Employee using Builder Pattern
+    private Employee mapRow(ResultSet rs) throws SQLException {
+        Department dept = deptDAO.findById(rs.getLong("department_id"));
+        Role       role = roleDAO.findById(rs.getLong("role_id"));
+
+        Date bd = rs.getDate("birth_date");
+        LocalDate birthDate = (bd != null) ? bd.toLocalDate() : LocalDate.of(1990, 1, 1);
+
+        Employee emp = new Employee.Builder(
+                rs.getString("national_id"),
+                rs.getString("email"))
+            .id(rs.getLong("id"))
+            .firstName(rs.getString("first_name"))
+            .lastName(rs.getString("last_name"))
+            .phone(rs.getString("phone"))
+            .gender(rs.getString("gender"))
+            .birthDate(birthDate)
+            .bloodType(rs.getString("blood_type"))
+            .address(rs.getString("address"))
+            .profileImagePath(rs.getString("profile_image_path"))
+            .hireDate(rs.getDate("hire_date").toLocalDate())
+            .baseSalary(rs.getBigDecimal("base_salary"))
+            .employmentStatus(rs.getString("employment_status"))
+            .department(dept)
+            .role(role)
+            .username(rs.getString("username"))
+            .passwordHash(rs.getString("password_hash"))
+            .systemRole(rs.getString("system_role"))
+            .build();
+
+        emp.setActive(rs.getBoolean("is_active"));
+
+        // Shallow manager reference — only stores ID to avoid infinite recursion
+        long mgId = rs.getLong("manager_id");
+        if (!rs.wasNull()) {
+            Employee placeholder = new Employee.Builder("00000000000", "mgr@placeholder.com")
+                .id(mgId).firstName("Manager").lastName("#" + mgId)
+                .department(dept).role(role)
+                .username("mgr" + mgId).passwordHash("").build();
+            emp.setManager(placeholder);
+        }
+        return emp;
+    }
+}
