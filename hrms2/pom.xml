@@ -20,7 +20,7 @@
     </properties>
 
     <dependencies>
-        <!-- MySQL Connector - matches MySQL 8.0 CE Workbench -->
+        <!-- MS SQL Server JDBC Driver -->
         <dependency>
             <groupId>com.microsoft.sqlserver</groupId>
             <artifactId>mssql-jdbc</artifactId>

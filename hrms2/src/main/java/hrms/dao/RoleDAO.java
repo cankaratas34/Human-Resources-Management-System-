@@ -72,6 +72,18 @@ public class RoleDAO {
         return list;
     }
 
+    public Role findByTitleAndDepartment(String title, Long deptId) throws SQLException {
+        String sql = "SELECT * FROM roles WHERE title = ? AND department_id = ? AND is_active = 1";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setString(1, title);
+        ps.setLong(2, deptId);
+        ResultSet rs = ps.executeQuery();
+        Role role = rs.next() ? mapRow(rs) : null;
+        rs.close(); ps.close();
+        return role;
+    }
+
     private Role mapRow(ResultSet rs) throws SQLException {
         Department dept = deptDAO.findById(rs.getLong("department_id"));
         Role role = new Role(

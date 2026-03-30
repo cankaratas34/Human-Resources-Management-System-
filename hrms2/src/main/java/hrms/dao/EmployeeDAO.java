@@ -111,6 +111,15 @@ public class EmployeeDAO {
         logger.logDelete(actorId, "employees", "Soft-deleted employee id=" + empId);
     }
 
+    public void activate(Long empId) throws SQLException {
+        String sql = "UPDATE employees SET is_active = 1 WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, empId);
+        ps.executeUpdate();
+        ps.close();
+    }
+
     public Employee findById(Long id) throws SQLException {
         String sql = "SELECT * FROM employees WHERE id = ?";
         Connection conn = DbInit.getInstance().getConnection();
@@ -145,6 +154,17 @@ public class EmployeeDAO {
         return list;
     }
 
+    public List<Employee> findAllInactive() throws SQLException {
+        String sql = "SELECT * FROM employees WHERE is_active = 0 ORDER BY first_name, last_name";
+        Connection conn = DbInit.getInstance().getConnection();
+        Statement st = conn.createStatement();
+        ResultSet rs = st.executeQuery(sql);
+        List<Employee> list = new ArrayList<>();
+        while (rs.next()) list.add(mapRow(rs));
+        rs.close(); st.close();
+        return list;
+    }
+
     public List<Employee> findByDepartment(Long deptId) throws SQLException {
         String sql = "SELECT * FROM employees WHERE department_id = ? AND is_active = 1";
         Connection conn = DbInit.getInstance().getConnection();
@@ -165,6 +185,11 @@ public class EmployeeDAO {
         Date bd = rs.getDate("birth_date");
         LocalDate birthDate = (bd != null) ? bd.toLocalDate() : LocalDate.of(1990, 1, 1);
 
+        String username = rs.getString("username");
+        if (username == null || username.trim().isEmpty()) {
+            username = "user" + rs.getLong("id");
+        }
+
         Employee emp = new Employee.Builder(
                 rs.getString("national_id"),
                 rs.getString("email"))
@@ -182,7 +207,7 @@ public class EmployeeDAO {
             .employmentStatus(rs.getString("employment_status"))
             .department(dept)
             .role(role)
-            .username(rs.getString("username"))
+            .username(username)
             .passwordHash(rs.getString("password_hash"))
             .systemRole(rs.getString("system_role"))
             .build();
@@ -199,5 +224,50 @@ public class EmployeeDAO {
             emp.setManager(placeholder);
         }
         return emp;
+    }
+
+    public void updateRoleAndDepartment(Long empId, Long deptId, Long roleId) throws SQLException {
+        String sql = "UPDATE employees SET department_id = ?, role_id = ? WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, deptId);
+        ps.setLong(2, roleId);
+        ps.setLong(3, empId);
+        ps.executeUpdate();
+        ps.close();
+    }
+
+    public void updateEmployee(Employee emp) throws SQLException {
+        String sql = "UPDATE employees SET "
+                + "first_name = ?, last_name = ?, phone = ?, gender = ?, "
+                + "birth_date = ?, blood_type = ?, address = ?, profile_image_path = ?, "
+                + "hire_date = ?, base_salary = ?, employment_status = ?, "
+                + "department_id = ?, role_id = ?, username = ?, password_hash = ?, system_role = ? "
+                + "WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setString(1, emp.getFirstName());
+        ps.setString(2, emp.getLastName());
+        if (emp.getPhone() != null) ps.setString(3, emp.getPhone());
+        else ps.setNull(3, Types.VARCHAR);
+        ps.setString(4, emp.getGender().toUpperCase());
+        ps.setDate(5, Date.valueOf(emp.getBirthDate()));
+        if (emp.getBloodType() != null) ps.setString(6, emp.getBloodType());
+        else ps.setNull(6, Types.VARCHAR);
+        if (emp.getAddress() != null) ps.setString(7, emp.getAddress());
+        else ps.setNull(7, Types.VARCHAR);
+        if (emp.getProfileImagePath() != null) ps.setString(8, emp.getProfileImagePath());
+        else ps.setNull(8, Types.VARCHAR);
+        ps.setDate(9, Date.valueOf(emp.getHireDate()));
+        ps.setBigDecimal(10, emp.getBaseSalary());
+        ps.setString(11, emp.getEmploymentStatus().toUpperCase());
+        ps.setLong(12, emp.getDepartment().getId());
+        ps.setLong(13, emp.getRole().getId());
+        ps.setString(14, emp.getUsername());
+        ps.setString(15, emp.getPasswordHash());
+        ps.setString(16, emp.getSystemRole().toUpperCase());
+        ps.setLong(17, emp.getId());
+        ps.executeUpdate();
+        ps.close();
     }
 }

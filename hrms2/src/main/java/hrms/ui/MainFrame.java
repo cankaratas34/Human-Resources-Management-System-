@@ -1,6 +1,8 @@
 package hrms.ui;
 
+import hrms.Main;
 import hrms.db.DbInit;
+import hrms.domain.Employee;
 import hrms.singleton.AppLogger;
 
 import javax.swing.*;
@@ -21,6 +23,7 @@ import java.awt.*;
 public class MainFrame extends JFrame {
 
     private final AppLogger logger = AppLogger.getInstance();
+    private final Employee loggedInUser;
 
     // Panels (one per module)
     private EmployeePanel     employeePanel;
@@ -29,7 +32,8 @@ public class MainFrame extends JFrame {
     private PerformancePanel  performancePanel;
     private ProjectPanel      projectPanel;
 
-    public MainFrame() {
+    public MainFrame(Employee loggedInUser) {
+        this.loggedInUser = loggedInUser;
         initUI();
     }
 
@@ -68,21 +72,46 @@ public class MainFrame extends JFrame {
         title.setFont(new Font("SansSerif", Font.BOLD, 18));
         header.add(title, BorderLayout.WEST);
 
+        JPanel eastPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        eastPanel.setBackground(new Color(30, 50, 100));
+
         JLabel team = new JLabel("Irem & Can  ");
         team.setForeground(new Color(180, 200, 255));
         team.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        header.add(team, BorderLayout.EAST);
+        eastPanel.add(team);
+
+        JButton logoutBtn = new JButton("Logout");
+        logoutBtn.setForeground(Color.BLACK);
+        logoutBtn.setBackground(new Color(100, 120, 150));
+        logoutBtn.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+        logoutBtn.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(MainFrame.this,
+                "Are you sure you want to logout?", "Confirm Logout",
+                JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                MainFrame.this.dispose();
+                Employee user = Main.showLogin();
+                if (user != null) {
+                    new MainFrame(user).setVisible(true);
+                } else {
+                    System.exit(0);
+                }
+            }
+        });
+        eastPanel.add(logoutBtn);
+
+        header.add(eastPanel, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         // ── Tabbed pane ───────────────────────────────────
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(new Font("SansSerif", Font.PLAIN, 13));
 
-        employeePanel    = new EmployeePanel();
-        departmentPanel  = new DepartmentPanel();
-        leavePanel       = new LeavePanel();
-        performancePanel = new PerformancePanel();
-        projectPanel     = new ProjectPanel();
+        employeePanel    = new EmployeePanel(loggedInUser);
+        departmentPanel  = new DepartmentPanel(loggedInUser);
+        leavePanel       = new LeavePanel(loggedInUser);
+        performancePanel = new PerformancePanel(loggedInUser);
+        projectPanel     = new ProjectPanel(loggedInUser);
 
         tabs.addTab("👥  Employees",    employeePanel);
         tabs.addTab("🏢  Departments",  departmentPanel);
@@ -96,7 +125,7 @@ public class MainFrame extends JFrame {
         JPanel statusBar = new JPanel(new FlowLayout(FlowLayout.LEFT));
         statusBar.setBorder(BorderFactory.createEtchedBorder());
         statusBar.setPreferredSize(new Dimension(0, 28));
-        JLabel status = new JLabel("  Connected to hrms_db  |  MySQL 8.0");
+        JLabel status = new JLabel("  Connected to hr_db  |  MS SQL Server");
         status.setFont(new Font("SansSerif", Font.PLAIN, 11));
         statusBar.add(status);
         add(statusBar, BorderLayout.SOUTH);
@@ -106,6 +135,23 @@ public class MainFrame extends JFrame {
         JMenuBar menuBar = new JMenuBar();
 
         JMenu fileMenu = new JMenu("File");
+        JMenuItem logoutItem = new JMenuItem("Logout");
+        logoutItem.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(MainFrame.this,
+                "Are you sure you want to logout?", "Confirm Logout",
+                JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                MainFrame.this.dispose();
+                Employee user = Main.showLogin();
+                if (user != null) {
+                    new MainFrame(user).setVisible(true);
+                } else {
+                    System.exit(0);
+                }
+            }
+        });
+        fileMenu.add(logoutItem);
+        fileMenu.addSeparator();
         JMenuItem exitItem = new JMenuItem("Exit");
         exitItem.addActionListener(e -> dispatchEvent(
             new java.awt.event.WindowEvent(this,
@@ -124,32 +170,5 @@ public class MainFrame extends JFrame {
         menuBar.add(fileMenu);
         menuBar.add(helpMenu);
         return menuBar;
-    }
-
-    // ── Entry point ───────────────────────────────────────
-    public static void main(String[] args) {
-        // Use system look-and-feel for native appearance
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {}
-
-        // All Swing operations on the Event Dispatch Thread
-        SwingUtilities.invokeLater(() -> {
-            try {
-                // Test DB connection on startup
-                DbInit.getInstance();
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null,
-                    "Cannot connect to database!\n\n"
-                    + "Please check:\n"
-                    + "  1. MySQL is running\n"
-                    + "  2. hrms_db schema exists\n"
-                    + "  3. Password in DbInit.java is correct\n\n"
-                    + "Error: " + e.getMessage(),
-                    "Database Error", JOptionPane.ERROR_MESSAGE);
-                System.exit(1);
-            }
-            new MainFrame().setVisible(true);
-        });
     }
 }

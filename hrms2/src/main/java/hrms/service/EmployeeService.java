@@ -38,6 +38,10 @@ public class EmployeeService {
         empDAO.softDelete(empId, actorId);
     }
 
+    public void activate(Long empId) throws SQLException {
+        empDAO.activate(empId);
+    }
+
     public Employee findById(Long id) throws SQLException {
         return empDAO.findById(id);
     }
@@ -50,7 +54,19 @@ public class EmployeeService {
         return empDAO.findAllActive();
     }
 
+    public List<Employee> getAllInactive() throws SQLException {
+        return empDAO.findAllInactive();
+    }
+
     public List<Employee> getByDepartment(Long deptId) throws SQLException {
         return empDAO.findByDepartment(deptId);
+    }
+
+    public void updateRoleAndDepartment(Long empId, Long deptId, Long roleId) throws SQLException {
+        empDAO.updateRoleAndDepartment(empId, deptId, roleId);
+    }
+
+    public void updateEmployee(Employee emp) throws SQLException {
+        empDAO.updateEmployee(emp);
     }
 }

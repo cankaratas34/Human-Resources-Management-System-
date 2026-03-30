@@ -10,6 +10,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * LeavePanel.java
@@ -20,13 +21,15 @@ public class LeavePanel extends JPanel {
 
     private final LeaveService    leaveService = new LeaveService();
     private final EmployeeService empService   = new EmployeeService();
+    private final Employee        loggedInUser;
 
     private JTable            requestTable;
     private DefaultTableModel requestModel;
     private JTable            balanceTable;
     private DefaultTableModel balanceModel;
 
-    public LeavePanel() {
+    public LeavePanel(Employee loggedInUser) {
+        this.loggedInUser = loggedInUser;
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buildUI();
@@ -66,6 +69,11 @@ public class LeavePanel extends JPanel {
         reqToolbar.add(btnRefresh);
         reqToolbar.add(btnBalance);
 
+        if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+            btnApprove.setEnabled(false);
+            btnReject.setEnabled(false);
+        }
+
         topPanel.add(reqToolbar, BorderLayout.NORTH);
         topPanel.add(new JScrollPane(requestTable), BorderLayout.CENTER);
 
@@ -75,7 +83,13 @@ public class LeavePanel extends JPanel {
     private void loadPending() {
         requestModel.setRowCount(0);
         try {
-            for (LeaveRequest r : leaveService.getPendingRequests()) {
+            List<LeaveRequest> requests = leaveService.getPendingRequests();
+            if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+                requests = requests.stream()
+                    .filter(r -> r.getEmployee().getId().equals(loggedInUser.getId()))
+                    .collect(Collectors.toList());
+            }
+            for (LeaveRequest r : requests) {
                 requestModel.addRow(new Object[]{
                     r.getId(),
                     r.getEmployee().getFullName(),
@@ -93,13 +107,6 @@ public class LeavePanel extends JPanel {
 
     private void showRequestDialog() {
         try {
-            List<Employee> employees = empService.getAllActive();
-            if (employees.isEmpty()) { showError("No employees found."); return; }
-
-            JComboBox<Employee> cbEmp = new JComboBox<>(employees.toArray(new Employee[0]));
-            cbEmp.setRenderer((list, value, idx, sel, focus) ->
-                new JLabel(value == null ? "" : value.getFullName()));
-
             String[] types = {"ANNUAL_LEAVE","SICK_LEAVE","CASUAL_LEAVE","PRIVILEGE_LEAVE"};
             JComboBox<String> cbType = new JComboBox<>(types);
 
@@ -108,7 +115,18 @@ public class LeavePanel extends JPanel {
             JTextField reason     = new JTextField(20);
 
             JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-            form.add(new JLabel("Employee:"));             form.add(cbEmp);
+
+            JComboBox<Employee> cbEmp = null;
+            if (loggedInUser.getSystemRole().equals("ADMIN")) {
+                List<Employee> employees = empService.getAllActive();
+                if (employees.isEmpty()) { showError("No employees found."); return; }
+
+                cbEmp = new JComboBox<>(employees.toArray(new Employee[0]));
+                cbEmp.setRenderer((list, value, idx, sel, focus) ->
+                    new JLabel(value == null ? "" : value.getFullName()));
+                form.add(new JLabel("Employee:")); form.add(cbEmp);
+            }
+
             form.add(new JLabel("Leave Type:"));           form.add(cbType);
             form.add(new JLabel("Start (yyyy-mm-dd):"));  form.add(startField);
             form.add(new JLabel("End (yyyy-mm-dd):"));    form.add(endField);
@@ -118,7 +136,7 @@ public class LeavePanel extends JPanel {
                 "New Leave Request", JOptionPane.OK_CANCEL_OPTION);
             if (res != JOptionPane.OK_OPTION) return;
 
-            Employee emp = (Employee) cbEmp.getSelectedItem();
+            Employee emp = loggedInUser.getSystemRole().equals("ADMIN") ? (Employee) cbEmp.getSelectedItem() : loggedInUser;
             LeaveRequest req = LeaveRequestFactory.create(
                 emp,
                 cbType.getSelectedItem().toString(),
@@ -177,16 +195,22 @@ public class LeavePanel extends JPanel {
 
     private void showBalanceDialog() {
         try {
-            List<Employee> employees = empService.getAllActive();
-            JComboBox<Employee> cbEmp = new JComboBox<>(employees.toArray(new Employee[0]));
-            cbEmp.setRenderer((list, value, idx, sel, focus) ->
-                new JLabel(value == null ? "" : value.getFullName()));
+            Employee emp;
+            if (loggedInUser.getSystemRole().equals("ADMIN")) {
+                List<Employee> employees = empService.getAllActive();
+                JComboBox<Employee> cbEmp = new JComboBox<>(employees.toArray(new Employee[0]));
+                cbEmp.setRenderer((list, value, idx, sel, focus) ->
+                    new JLabel(value == null ? "" : value.getFullName()));
 
-            int res = JOptionPane.showConfirmDialog(this, cbEmp,
-                "Select Employee", JOptionPane.OK_CANCEL_OPTION);
-            if (res != JOptionPane.OK_OPTION) return;
+                int res = JOptionPane.showConfirmDialog(this, cbEmp,
+                    "Select Employee", JOptionPane.OK_CANCEL_OPTION);
+                if (res != JOptionPane.OK_OPTION) return;
 
-            Employee emp = (Employee) cbEmp.getSelectedItem();
+                emp = (Employee) cbEmp.getSelectedItem();
+            } else {
+                emp = loggedInUser;
+            }
+
             List<LeaveBalance> balances = leaveService.getBalanceByEmployee(emp.getId());
 
             String[] cols = {"Leave Type", "Total", "Used", "Available"};

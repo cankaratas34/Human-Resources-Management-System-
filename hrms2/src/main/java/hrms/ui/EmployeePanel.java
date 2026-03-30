@@ -23,12 +23,15 @@ public class EmployeePanel extends JPanel {
     private final EmployeeService empService  = new EmployeeService();
     private final DepartmentDAO   deptDAO     = new DepartmentDAO();
     private final RoleDAO         roleDAO     = new RoleDAO();
+    private final Employee        loggedInUser;
 
     private JTable            table;
     private DefaultTableModel model;
-    private JButton           btnAdd, btnRefresh, btnDelete;
+    private JButton           btnAdd, btnRefresh, btnDelete, btnActivate, btnEdit;
 
-    public EmployeePanel() {
+
+    public EmployeePanel(Employee loggedInUser) {
+        this.loggedInUser = loggedInUser;
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buildTable();
@@ -64,14 +67,27 @@ public class EmployeePanel extends JPanel {
         btnAdd     = new JButton("➕  Add Employee");
         btnRefresh = new JButton("🔄  Refresh");
         btnDelete  = new JButton("🗑  Deactivate");
+        btnActivate = new JButton("✔️  Activate");
+        btnEdit    = new JButton("✏️  Edit Employee");
 
         btnAdd.addActionListener(e -> showAddDialog());
         btnRefresh.addActionListener(e -> loadData());
         btnDelete.addActionListener(e -> deactivateSelected());
+        btnActivate.addActionListener(e -> activateSelected());
+        btnEdit.addActionListener(e -> showEditDialog());
 
         toolbar.add(btnAdd);
         toolbar.add(btnRefresh);
         toolbar.add(btnDelete);
+        toolbar.add(btnActivate);
+        toolbar.add(btnEdit);
+
+        if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+            btnAdd.setEnabled(false);
+            btnDelete.setEnabled(false);
+            btnActivate.setEnabled(false);
+            btnEdit.setEnabled(false);
+        }
 
         JLabel count = new JLabel();
         count.setForeground(Color.GRAY);
@@ -85,7 +101,12 @@ public class EmployeePanel extends JPanel {
     private void loadData() {
         model.setRowCount(0);
         try {
-            List<Employee> employees = empService.getAllActive();
+            List<Employee> employees;
+            if (loggedInUser.getSystemRole().equals("ADMIN")) {
+                employees = empService.getAllActive();
+            } else {
+                employees = List.of(loggedInUser);
+            }
             for (Employee e : employees) {
                 model.addRow(new Object[]{
                     e.getId(),
@@ -135,23 +156,8 @@ public class EmployeePanel extends JPanel {
                 return lbl;
             });
 
-            // Role dropdown updates when department changes
-            JComboBox<Role> cbRole = new JComboBox<>();
-            cbDept.addActionListener(e -> {
-                cbRole.removeAllItems();
-                Department selected = (Department) cbDept.getSelectedItem();
-                if (selected != null) {
-                    try {
-                        roleDAO.findByDepartment(selected.getId())
-                               .forEach(cbRole::addItem);
-                    } catch (Exception ex) { /* ignore */ }
-                }
-            });
-            cbRole.setRenderer((list, value, idx, sel, focus) -> {
-                JLabel lbl = new JLabel(value == null ? "" : value.getTitle());
-                return lbl;
-            });
-            cbDept.setSelectedIndex(0); // trigger role load
+            String[] roleTitles = {"Intern", "Junior", "Senior", "Expert", "Team Lead"};
+            JComboBox<String> cbRole = new JComboBox<>(roleTitles);
 
             JTextField birthDate = new JTextField(LocalDate.now().minusYears(25).toString(), 12);
             JTextField salary    = new JTextField("15000", 10);
@@ -187,7 +193,45 @@ public class EmployeePanel extends JPanel {
             }
 
             Department dept = (Department) cbDept.getSelectedItem();
-            Role       role = (Role) cbRole.getSelectedItem();
+            String roleTitle = (String) cbRole.getSelectedItem();
+            Role role = roleDAO.findByTitleAndDepartment(roleTitle, dept.getId());
+            if (role == null) {
+                BigDecimal min, max;
+                String desc;
+                switch (roleTitle) {
+                    case "Intern":
+                        min = new BigDecimal(5000);
+                        max = new BigDecimal(7000);
+                        desc = "Intern position";
+                        break;
+                    case "Junior":
+                        min = new BigDecimal(8000);
+                        max = new BigDecimal(12000);
+                        desc = "Junior level position";
+                        break;
+                    case "Senior":
+                        min = new BigDecimal(15000);
+                        max = new BigDecimal(25000);
+                        desc = "Senior level position";
+                        break;
+                    case "Expert":
+                        min = new BigDecimal(25000);
+                        max = new BigDecimal(40000);
+                        desc = "Expert level position";
+                        break;
+                    case "Team Lead":
+                        min = new BigDecimal(30000);
+                        max = new BigDecimal(50000);
+                        desc = "Team Lead position";
+                        break;
+                    default:
+                        min = new BigDecimal(10000);
+                        max = new BigDecimal(15000);
+                        desc = "General position";
+                }
+                role = new Role(roleTitle, dept, min, max, desc);
+                roleDAO.save(role);
+            }
             if (dept == null || role == null) {
                 showError("Please select a department and role.");
                 return;
@@ -239,6 +283,182 @@ public class EmployeePanel extends JPanel {
             empService.deactivate(id, 1L); // actorId=1 (admin) in demo
             loadData();
             JOptionPane.showMessageDialog(this, name + " deactivated.");
+        } catch (Exception ex) {
+            showError("Error: " + ex.getMessage());
+        }
+    }
+
+    // ── Activate ────────────────────────────────────────
+    private void activateSelected() {
+        try {
+            List<Employee> inactive = empService.getAllInactive();
+            if (inactive.isEmpty()) {
+                showError("No deactivated employees found.");
+                return;
+            }
+
+            JComboBox<Employee> cbEmp = new JComboBox<>(inactive.toArray(new Employee[0]));
+            cbEmp.setRenderer((list, value, idx, sel, focus) ->
+                new JLabel(value == null ? "" : value.getFullName()));
+
+            int res = JOptionPane.showConfirmDialog(this, cbEmp,
+                "Select Employee to Activate", JOptionPane.OK_CANCEL_OPTION);
+            if (res != JOptionPane.OK_OPTION) return;
+
+            Employee emp = (Employee) cbEmp.getSelectedItem();
+            empService.activate(emp.getId());
+            JOptionPane.showMessageDialog(this, emp.getFullName() + " activated.");
+            loadData();
+        } catch (Exception ex) {
+            showError("Error: " + ex.getMessage());
+        }
+    }
+
+    // ── Edit Dialog ────────────────────────────────────────
+    private void showEditDialog() {
+        int row = table.getSelectedRow();
+        if (row < 0) { showError("Please select an employee to edit."); return; }
+
+        Long id = (Long) model.getValueAt(row, 0);
+        try {
+            Employee emp = empService.findById(id);
+            if (emp == null) { showError("Employee not found."); return; }
+
+            List<Department> depts = deptDAO.findAllActive();
+            if (depts.isEmpty()) {
+                showError("No departments found.");
+                return;
+            }
+
+            JTextField fName    = new JTextField(emp.getFirstName(), 15);
+            JTextField lName    = new JTextField(emp.getLastName(), 15);
+            JTextField nationalId = new JTextField(emp.getNationalId(), 11);
+            nationalId.setEditable(false); // Cannot change unique key
+            JTextField email    = new JTextField(emp.getEmail(), 20);
+            email.setEditable(false); // Cannot change unique key
+            JTextField phone    = new JTextField(emp.getPhone(), 15);
+            JTextField username = new JTextField(emp.getUsername(), 15);
+            JTextField password = new JTextField(emp.getPasswordHash(), 15);
+
+            String[] genders = {"MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"};
+            JComboBox<String> cbGender = new JComboBox<>(genders);
+            cbGender.setSelectedItem(emp.getGender());
+
+            String[] statuses = {"FULL_TIME", "PART_TIME", "INTERN", "CONTRACTOR"};
+            JComboBox<String> cbStatus = new JComboBox<>(statuses);
+            cbStatus.setSelectedItem(emp.getEmploymentStatus());
+
+            String[] sysRoles = {"EMPLOYEE", "HR", "MANAGER", "ADMIN"};
+            JComboBox<String> cbSysRole = new JComboBox<>(sysRoles);
+            cbSysRole.setSelectedItem(emp.getSystemRole());
+
+            JComboBox<Department> cbDept = new JComboBox<>(depts.toArray(new Department[0]));
+            cbDept.setSelectedItem(emp.getDepartment());
+            cbDept.setRenderer((list, value, idx, sel, focus) -> {
+                JLabel lbl = new JLabel(value == null ? "" : value.getName());
+                return lbl;
+            });
+
+            String[] roleTitles = {"Intern", "Junior", "Senior", "Expert", "Team Lead"};
+            JComboBox<String> cbRole = new JComboBox<>(roleTitles);
+            cbRole.setSelectedItem(emp.getRole().getTitle());
+
+            JTextField birthDate = new JTextField(emp.getBirthDate().toString(), 12);
+            JTextField hireDate  = new JTextField(emp.getHireDate().toString(), 12);
+            JTextField salary    = new JTextField(emp.getBaseSalary().toString(), 10);
+
+            JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+            form.add(new JLabel("First Name:")); form.add(fName);
+            form.add(new JLabel("Last Name:")); form.add(lName);
+            form.add(new JLabel("National ID (read-only):")); form.add(nationalId);
+            form.add(new JLabel("Email (read-only):")); form.add(email);
+            form.add(new JLabel("Phone:")); form.add(phone);
+            form.add(new JLabel("Username:")); form.add(username);
+            form.add(new JLabel("Password:")); form.add(password);
+            form.add(new JLabel("Gender:")); form.add(cbGender);
+            form.add(new JLabel("Birth Date (yyyy-mm-dd):")); form.add(birthDate);
+            form.add(new JLabel("Hire Date (yyyy-mm-dd):")); form.add(hireDate);
+            form.add(new JLabel("Employment Status:")); form.add(cbStatus);
+            form.add(new JLabel("System Role:")); form.add(cbSysRole);
+            form.add(new JLabel("Department:")); form.add(cbDept);
+            form.add(new JLabel("Role:")); form.add(cbRole);
+            form.add(new JLabel("Base Salary:")); form.add(salary);
+
+            int result = JOptionPane.showConfirmDialog(this, form,
+                "Edit Employee", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE);
+
+            if (result != JOptionPane.OK_OPTION) return;
+
+            // Validate
+            if (fName.getText().isBlank() || lName.getText().isBlank()) {
+                showError("Please fill in first and last name.");
+                return;
+            }
+
+            Department dept = (Department) cbDept.getSelectedItem();
+            String roleTitle = (String) cbRole.getSelectedItem();
+            Role role = roleDAO.findByTitleAndDepartment(roleTitle, dept.getId());
+            if (role == null) {
+                BigDecimal min, max;
+                String desc;
+                switch (roleTitle) {
+                    case "Intern":
+                        min = new BigDecimal(5000);
+                        max = new BigDecimal(7000);
+                        desc = "Intern position";
+                        break;
+                    case "Junior":
+                        min = new BigDecimal(8000);
+                        max = new BigDecimal(12000);
+                        desc = "Junior level position";
+                        break;
+                    case "Senior":
+                        min = new BigDecimal(15000);
+                        max = new BigDecimal(25000);
+                        desc = "Senior level position";
+                        break;
+                    case "Expert":
+                        min = new BigDecimal(25000);
+                        max = new BigDecimal(40000);
+                        desc = "Expert level position";
+                        break;
+                    case "Team Lead":
+                        min = new BigDecimal(30000);
+                        max = new BigDecimal(50000);
+                        desc = "Team Lead position";
+                        break;
+                    default:
+                        min = new BigDecimal(10000);
+                        max = new BigDecimal(15000);
+                        desc = "General position";
+                }
+                role = new Role(roleTitle, dept, min, max, desc);
+                roleDAO.save(role);
+            }
+            if (dept == null || role == null) {
+                showError("Please select a department and role.");
+                return;
+            }
+
+            emp.setFirstName(fName.getText().trim());
+            emp.setLastName(lName.getText().trim());
+            emp.setPhone(phone.getText().trim());
+            emp.setGender(cbGender.getSelectedItem().toString());
+            emp.setBirthDate(LocalDate.parse(birthDate.getText().trim()));
+            emp.setHireDate(LocalDate.parse(hireDate.getText().trim()));
+            emp.setBaseSalary(new BigDecimal(salary.getText().trim()));
+            emp.setEmploymentStatus(cbStatus.getSelectedItem().toString());
+            emp.setDepartment(dept);
+            emp.setRole(role);
+            emp.setUsername(username.getText().trim());
+            emp.setPasswordHash(password.getText().trim());
+            emp.setSystemRole(cbSysRole.getSelectedItem().toString());
+
+            empService.updateEmployee(emp);
+            JOptionPane.showMessageDialog(this, "Employee updated successfully!");
+            loadData();
+
         } catch (Exception ex) {
             showError("Error: " + ex.getMessage());
         }

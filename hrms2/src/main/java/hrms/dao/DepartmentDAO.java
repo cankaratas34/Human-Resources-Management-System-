@@ -3,8 +3,10 @@ package hrms.dao;
 import hrms.db.DbInit;
 import hrms.domain.Department;
 import hrms.domain.Employee;
+import hrms.domain.Role;
 import hrms.singleton.AppLogger;
 
+import java.math.BigDecimal;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,8 +46,20 @@ public class DepartmentDAO {
         ps.executeUpdate(); ps.close();
     }
 
+    public void updateDepartment(Department dept) throws SQLException {
+        String sql = "UPDATE departments SET name = ?, location = ?, budget_code = ? WHERE id = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setString(1, dept.getName());
+        ps.setString(2, dept.getLocation());
+        ps.setString(3, dept.getBudgetCode());
+        ps.setLong(4, dept.getId());
+        ps.executeUpdate(); ps.close();
+    }
+
     public Department findById(Long id) throws SQLException {
-        String sql = "SELECT * FROM departments WHERE id = ?";
+        String sql = "SELECT d.*, e.first_name, e.last_name FROM departments d " +
+                     "LEFT JOIN employees e ON d.manager_id = e.id WHERE d.id = ?";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, id);
@@ -56,7 +70,9 @@ public class DepartmentDAO {
     }
 
     public List<Department> findAllActive() throws SQLException {
-        String sql = "SELECT * FROM departments WHERE is_active = 1 ORDER BY name";
+        String sql = "SELECT d.*, e.first_name, e.last_name FROM departments d " +
+                     "LEFT JOIN employees e ON d.manager_id = e.id " +
+                     "WHERE d.is_active = 1 ORDER BY d.name";
         Connection conn = DbInit.getInstance().getConnection();
         Statement st = conn.createStatement();
         ResultSet rs = st.executeQuery(sql);
@@ -79,6 +95,14 @@ public class DepartmentDAO {
             rs.getString("name"), rs.getString("location"), rs.getString("budget_code"));
         d.setId(rs.getLong("id"));
         d.setActive(rs.getBoolean("is_active"));
+        String firstName = rs.getString("first_name");
+        String lastName = rs.getString("last_name");
+        if (firstName != null && lastName != null) {
+            Role placeholderRole = new Role("Manager", d, BigDecimal.ZERO, BigDecimal.ZERO, "Manager");
+            Employee placeholder = new Employee.Builder("00000000000", "mgr@placeholder.com")
+                .firstName(firstName).lastName(lastName).department(d).role(placeholderRole).build();
+            d.setManager(placeholder);
+        }
         return d;
     }
 }

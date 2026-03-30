@@ -9,6 +9,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * PerformancePanel.java
@@ -19,11 +20,13 @@ public class PerformancePanel extends JPanel {
 
     private final PerformanceService perfService = new PerformanceService();
     private final EmployeeService    empService  = new EmployeeService();
+    private final Employee           loggedInUser;
 
     private JTable            table;
     private DefaultTableModel model;
 
-    public PerformancePanel() {
+    public PerformancePanel(Employee loggedInUser) {
+        this.loggedInUser = loggedInUser;
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buildTable();
@@ -60,13 +63,24 @@ public class PerformancePanel extends JPanel {
         toolbar.add(new JLabel("  Period:"));
         toolbar.add(tfPeriod);
         toolbar.add(btnPeriod);
+
+        if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+            btnAdd.setEnabled(false);
+        }
+
         add(toolbar, BorderLayout.NORTH);
     }
 
     private void loadData(String period) {
         model.setRowCount(0);
         try {
-            for (PerformanceReview r : perfService.getByPeriod(period)) {
+            List<PerformanceReview> reviews = perfService.getByPeriod(period);
+            if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+                reviews = reviews.stream()
+                    .filter(r -> r.getEmployee().getId().equals(loggedInUser.getId()))
+                    .collect(Collectors.toList());
+            }
+            for (PerformanceReview r : reviews) {
                 model.addRow(new Object[]{
                     r.getId(),
                     r.getEmployee().getFullName(),
@@ -144,16 +158,27 @@ public class PerformancePanel extends JPanel {
 
     private void showByEmployeeDialog() {
         try {
-            List<Employee> employees = empService.getAllActive();
-            JComboBox<Employee> cbEmp = new JComboBox<>(employees.toArray(new Employee[0]));
-            cbEmp.setRenderer((list, value, idx, sel, focus) ->
-                new JLabel(value == null ? "" : value.getFullName()));
-            int res = JOptionPane.showConfirmDialog(this, cbEmp,
-                "Select Employee", JOptionPane.OK_CANCEL_OPTION);
-            if (res != JOptionPane.OK_OPTION) return;
-            Employee emp = (Employee) cbEmp.getSelectedItem();
+            Employee emp;
+            if (loggedInUser.getSystemRole().equals("ADMIN")) {
+                List<Employee> employees = empService.getAllActive();
+                JComboBox<Employee> cbEmp = new JComboBox<>(employees.toArray(new Employee[0]));
+                cbEmp.setRenderer((list, value, idx, sel, focus) ->
+                    new JLabel(value == null ? "" : value.getFullName()));
+                int res = JOptionPane.showConfirmDialog(this, cbEmp,
+                    "Select Employee", JOptionPane.OK_CANCEL_OPTION);
+                if (res != JOptionPane.OK_OPTION) return;
+                emp = (Employee) cbEmp.getSelectedItem();
+            } else {
+                emp = loggedInUser;
+            }
             model.setRowCount(0);
-            for (PerformanceReview r : perfService.getByEmployee(emp.getId())) {
+            List<PerformanceReview> reviews = perfService.getByEmployee(emp.getId());
+            if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+                reviews = reviews.stream()
+                    .filter(r -> r.getEmployee().getId().equals(loggedInUser.getId()))
+                    .collect(Collectors.toList());
+            }
+            for (PerformanceReview r : reviews) {
                 model.addRow(new Object[]{
                     r.getId(), r.getEmployee().getFullName(),
                     r.getReviewer().getFullName(), r.getReviewPeriod(),

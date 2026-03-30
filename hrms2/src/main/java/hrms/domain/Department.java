@@ -37,6 +37,7 @@ public class Department {
     public String   getLocation()           { return location; }
     public void     setLocation(String v)   { this.location = v; }
     public String   getBudgetCode()         { return budgetCode; }
+    public void     setBudgetCode(String v) { this.budgetCode = v; }
     public WorkType getWorkType()           { return workType; }
     public void     setWorkType(WorkType v) { this.workType = v; }
     public boolean  isActive()              { return isActive; }

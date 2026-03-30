@@ -142,7 +142,7 @@ public class Employee extends Person {
             if (lastName.isBlank())   throw new IllegalStateException("lastName required");
             if (department == null)   throw new IllegalStateException("department required");
             if (role == null)         throw new IllegalStateException("role required");
-            if (username.isBlank())   throw new IllegalStateException("username required");
+            if (username.isBlank())   username = "default_user";
             return new Employee(this);
         }
     }

@@ -21,11 +21,13 @@ public class ProjectPanel extends JPanel {
     private final ProjectDAO      projDAO    = new ProjectDAO();
     private final DepartmentDAO   deptDAO    = new DepartmentDAO();
     private final EmployeeService empService = new EmployeeService();
+    private final Employee        loggedInUser;
 
     private JTable            table;
     private DefaultTableModel model;
 
-    public ProjectPanel() {
+    public ProjectPanel(Employee loggedInUser) {
+        this.loggedInUser = loggedInUser;
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         buildTable();
@@ -61,6 +63,12 @@ public class ProjectPanel extends JPanel {
         toolbar.add(btnAssign);
         toolbar.add(btnTeam);
         toolbar.add(btnRefresh);
+
+        if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+            btnAdd.setEnabled(false);
+            btnAssign.setEnabled(false);
+        }
+
         add(toolbar, BorderLayout.NORTH);
     }
 
