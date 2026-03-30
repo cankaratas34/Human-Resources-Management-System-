@@ -5,45 +5,37 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
- * DbInit.java  —  Singleton DB Connection
- * package: hrms.db
- *
- * Week 4: Singleton Pattern
- * All DAOs call DbInit.getConnection() — same connection every time.
- *
- * HOW TO SET UP:
- *   1. Open MySQL Workbench
- *   2. Create schema:  CREATE DATABASE hrms_db CHARACTER SET utf8mb4;
- *   3. Run hrms_schema.sql to create all tables
- *   4. Update PASSWORD below to match your MySQL root password
+ * DbInit.java  —  MS SQL Server Singleton Connection
+ * Updated for MS SQL Server (SSMS) - Final Version
  */
 public class DbInit {
 
-    private static final String URL      = "jdbc:mysql://localhost:3306/hrms_db"
-                                         + "?useSSL=false"
-                                         + "&serverTimezone=UTC"
-                                         + "&allowPublicKeyRetrieval=true"
-                                         + "&useUnicode=true"
-                                         + "&characterEncoding=UTF-8";
-    private static final String USER     = "root";
-    private static final String PASSWORD = "your_password_here"; // <-- change this
+    // MS SQL Server bağlantı adresi (URL)
+    private static final String URL = "jdbc:sqlserver://localhost:1433;"
+            + "databaseName=hr_db;"
+            + "encrypt=true;"
+            + "trustServerCertificate=true;";
 
-    // Singleton instance
-    private static DbInit    instance;
-    private        Connection connection;
+    // Buradaki değişkenleri sadece birer kez tanımlıyoruz
+    private static final String USER     = "sa";
+    private static final String PASSWORD = "123456";
+
+    private static DbInit instance;
+    private Connection connection;
 
     private DbInit() {
         try {
-            Class.forName("com.mysql.cj.jdbc.Driver");
+            // MS SQL Sürücüsünü yüklüyoruz
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
             this.connection = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("[DbInit] Connected to hrms_db successfully.");
+            System.out.println("[DbInit] MS SQL Server'a başarıyla bağlanıldı.");
         } catch (ClassNotFoundException e) {
             throw new RuntimeException(
-                "[DbInit] MySQL Driver not found! Add mysql-connector-j to pom.xml", e);
+                    "[DbInit] MS SQL Sürücüsü bulunamadı! pom.xml'e mssql-jdbc eklemelisin.", e);
         } catch (SQLException e) {
             throw new RuntimeException(
-                "[DbInit] Cannot connect to DB. Check URL / username / password.\n"
-                + "URL: " + URL, e);
+                    "[DbInit] Veritabanına bağlanılamadı. URL/Kullanıcı/Şifre kontrol et.\n"
+                            + "URL: " + URL, e);
         }
     }
 
@@ -58,10 +50,9 @@ public class DbInit {
         try {
             if (connection == null || connection.isClosed()) {
                 connection = DriverManager.getConnection(URL, USER, PASSWORD);
-                System.out.println("[DbInit] Reconnected to hrms_db.");
             }
         } catch (SQLException e) {
-            throw new RuntimeException("[DbInit] Reconnection failed.", e);
+            throw new RuntimeException("[DbInit] Yeniden bağlantı başarısız.", e);
         }
         return connection;
     }
@@ -70,7 +61,7 @@ public class DbInit {
         try {
             if (connection != null && !connection.isClosed()) {
                 connection.close();
-                System.out.println("[DbInit] Connection closed.");
+                System.out.println("[DbInit] Bağlantı kapatıldı.");
             }
         } catch (SQLException e) {
             e.printStackTrace();

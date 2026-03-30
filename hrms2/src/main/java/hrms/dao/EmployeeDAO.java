@@ -98,13 +98,17 @@ public class EmployeeDAO {
         // Trigger writes audit_log automatically
     }
 
+    // Mevcut softDelete metodun (Bunu kullanacağız)
     public void softDelete(Long empId, Long actorId) throws SQLException {
         String sql = "UPDATE employees SET is_active = 0 WHERE id = ?";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, empId);
-        ps.executeUpdate(); ps.close();
-        logger.logDelete(actorId, "employees", "Soft-deleted id=" + empId);
+        ps.executeUpdate();
+        ps.close();
+
+        // Bu satır audit_logs tablosuna kimin sildiğini yazar
+        logger.logDelete(actorId, "employees", "Soft-deleted employee id=" + empId);
     }
 
     public Employee findById(Long id) throws SQLException {

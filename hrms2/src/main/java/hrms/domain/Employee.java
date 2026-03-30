@@ -30,7 +30,7 @@ public class Employee extends Person {
     private LocalDateTime createdAt;
 
     // Private — only Builder creates instances
-    private Employee(Builder b) {
+    protected Employee(Builder b) {
         super(b.id, b.firstName, b.lastName, b.nationalId, b.email,
               b.phone, b.gender, b.birthDate, b.bloodType, b.address);
         this.hireDate         = b.hireDate;
@@ -52,6 +52,9 @@ public class Employee extends Person {
         return "[" + systemRole + "] " + getFullName()
              + " | " + role.getTitle()
              + " | " + department.getName();
+    }
+    public void setId(Long id) {
+        this.id = id;
     }
 
     // Getters & Setters

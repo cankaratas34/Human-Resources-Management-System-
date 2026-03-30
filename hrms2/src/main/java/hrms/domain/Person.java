@@ -12,7 +12,7 @@ import java.time.LocalDate;
  */
 public abstract class Person {
 
-    private final Long      id;
+    protected Long      id;
     private       String    firstName;
     private       String    lastName;
     private       String    nationalId;

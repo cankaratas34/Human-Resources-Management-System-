@@ -22,9 +22,9 @@
     <dependencies>
         <!-- MySQL Connector - matches MySQL 8.0 CE Workbench -->
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
-            <version>8.0.33</version>
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
+            <version>12.4.2.jre11</version>
         </dependency>
 
         <!-- JUnit 5 - Week 7: TDD -->
