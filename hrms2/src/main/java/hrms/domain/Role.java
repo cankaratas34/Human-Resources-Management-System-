@@ -1,12 +1,9 @@
 package hrms.domain;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 
-/**
- * Role.java
- * package: hrms.domain
- * Maps to: roles table
- */
+
 public class Role {
 
     private Long       id;
@@ -41,6 +38,24 @@ public class Role {
     public void       setJobDescription(String v)    { this.jobDescription = v; }
     public boolean    isActive()                     { return isActive; }
     public void       setActive(boolean v)           { this.isActive = v; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Role)) return false;
+        Role that = (Role) o;
+        if (id != null && that.id != null) return Objects.equals(id, that.id);
+        Long deptId = department != null ? department.getId() : null;
+        Long thatDeptId = that.department != null ? that.department.getId() : null;
+        return Objects.equals(title, that.title) && Objects.equals(deptId, thatDeptId);
+    }
+
+    @Override
+    public int hashCode() {
+        if (id != null) return Objects.hash(id);
+        Long deptId = department != null ? department.getId() : null;
+        return Objects.hash(title, deptId);
+    }
 
     @Override
     public String toString() { return title + " [" + department.getName() + "]"; }

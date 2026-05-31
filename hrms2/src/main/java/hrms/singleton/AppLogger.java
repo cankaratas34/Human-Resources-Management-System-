@@ -7,16 +7,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 
-/**
- * AppLogger.java  —  Singleton Pattern
- * package: hrms.singleton
- * Week 4: Singleton Pattern
- * Maps to: audit_logs table
- *
- * Usage:
- *   AppLogger.getInstance().logCreate(userId, "employees", "Irem added");
- *   AppLogger.getInstance().logLogin(userId);
- */
+
 public class AppLogger {
 
     private static AppLogger instance;
@@ -31,11 +22,11 @@ public class AppLogger {
     }
 
     public void log(Long userId, String actionType, String tableName, String details) {
-        // Always print to console
+        // Her zaman konsola yazdir
         System.out.println("[LOG " + LocalDateTime.now() + "] "
             + actionType + " | " + tableName + " | " + details);
 
-        // Write to DB
+        // DB'ye yaz
         String sql = "INSERT INTO audit_logs "
                    + "(user_id, action_type, table_name, details, ip_address) "
                    + "VALUES (?, ?, ?, ?, ?)";

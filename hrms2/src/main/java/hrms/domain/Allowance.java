@@ -3,12 +3,6 @@ package hrms.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * Allowance.java
- * package: hrms.domain
- * Maps to: allowances table
- * Food allowance, travel allowance, etc.
- */
 public class Allowance {
 
     private Long       id;

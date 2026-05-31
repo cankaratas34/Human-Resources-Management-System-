@@ -24,7 +24,8 @@
         <dependency>
             <groupId>com.microsoft.sqlserver</groupId>
             <artifactId>mssql-jdbc</artifactId>
-            <version>12.4.2.jre11</version>
+            <version>13.4.0.jre11</version>
+            <scope>compile</scope>
         </dependency>
 
         <!-- JUnit 5 - Week 7: TDD -->

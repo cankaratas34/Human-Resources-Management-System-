@@ -8,14 +8,12 @@ import hrms.service.EmployeeService;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.File;
+import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * ProjectPanel.java
- * package: hrms.ui
- * Week 5: Swing  |  N:M relationship (employee_projects)
- */
+
 public class ProjectPanel extends JPanel {
 
     private final ProjectDAO      projDAO    = new ProjectDAO();
@@ -52,19 +50,22 @@ public class ProjectPanel extends JPanel {
         JButton btnAdd    = new JButton("➕  Add Project");
         JButton btnAssign = new JButton("👤  Assign Employee");
         JButton btnTeam   = new JButton("👥  View Team");
+        JButton btnExportTeam = new JButton("📥 Export Team");
         JButton btnRefresh = new JButton("🔄  Refresh");
 
         btnAdd.addActionListener(e -> showAddDialog());
         btnAssign.addActionListener(e -> showAssignDialog());
         btnTeam.addActionListener(e -> showTeamDialog());
+        btnExportTeam.addActionListener(e -> exportTeamReport());
         btnRefresh.addActionListener(e -> loadData());
 
         toolbar.add(btnAdd);
         toolbar.add(btnAssign);
         toolbar.add(btnTeam);
+        toolbar.add(btnExportTeam);
         toolbar.add(btnRefresh);
 
-        if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+        if (!hasAdminOrHRPermission()) {
             btnAdd.setEnabled(false);
             btnAssign.setEnabled(false);
         }
@@ -84,8 +85,7 @@ public class ProjectPanel extends JPanel {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Error: " + ex.getMessage());
         }
     }
 
@@ -109,8 +109,7 @@ public class ProjectPanel extends JPanel {
             form.add(new JLabel("Deadline (yyyy-mm-dd):")); form.add(deadField);
             form.add(new JLabel("Budget:"));          form.add(budget);
 
-            int res = JOptionPane.showConfirmDialog(this, form,
-                "Add Project", JOptionPane.OK_CANCEL_OPTION);
+            int res = Dialogs.confirmOkCancel(this, form, "Add Project");
             if (res != JOptionPane.OK_OPTION) return;
 
             Department dept = (Department) cbDept.getSelectedItem();
@@ -122,18 +121,17 @@ public class ProjectPanel extends JPanel {
             p.setStatus("IN_PROGRESS");
 
             projDAO.save(p);
-            JOptionPane.showMessageDialog(this, "Project saved! ID: " + p.getId());
+            Dialogs.success(this, "Project saved! ID: " + p.getId());
             loadData();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Error: " + ex.getMessage());
         }
     }
 
     private void showAssignDialog() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a project first.");
+            Dialogs.warn(this, "Select a project first.");
             return;
         }
         Long projId = (Long) model.getValueAt(row, 0);
@@ -148,24 +146,22 @@ public class ProjectPanel extends JPanel {
             form.add(new JLabel("Employee:"));      form.add(cbEmp);
             form.add(new JLabel("Assigned Role:")); form.add(roleField);
 
-            int res = JOptionPane.showConfirmDialog(this, form,
-                "Assign Employee to Project (N:M)", JOptionPane.OK_CANCEL_OPTION);
+            int res = Dialogs.confirmOkCancel(this, form, "Assign Employee to Project (N:M)");
             if (res != JOptionPane.OK_OPTION) return;
 
             Employee emp = (Employee) cbEmp.getSelectedItem();
             projDAO.assignEmployee(projId, emp.getId(), roleField.getText().trim());
-            JOptionPane.showMessageDialog(this,
+            Dialogs.success(this,
                 emp.getFullName() + " assigned to project!\n(N:M via employee_projects table)");
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Error: " + ex.getMessage());
         }
     }
 
     private void showTeamDialog() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a project first.");
+            Dialogs.warn(this, "Select a project first.");
             return;
         }
         Long projId   = (Long) model.getValueAt(row, 0);
@@ -175,13 +171,90 @@ public class ProjectPanel extends JPanel {
             StringBuilder sb = new StringBuilder("Team for: " + title + "\n\n");
             for (Employee e : team)
                 sb.append("  • ").append(e.getFullName())
-                  .append(" | ").append(e.getRole().getTitle()).append("\n");
+                  .append(" | ").append(e.getRole().getTitle())
+                  .append(e.isActive() ? "" : " [INACTIVE]")
+                  .append("\n");
             if (team.isEmpty()) sb.append("  (No team members assigned yet)");
-            JOptionPane.showMessageDialog(this, sb.toString(),
-                "Project Team", JOptionPane.INFORMATION_MESSAGE);
+            Dialogs.info(this, sb.toString(), "Project Team");
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Error: " + ex.getMessage());
         }
+    }
+
+    private void exportTeamReport() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            Dialogs.warn(this, "Select a project first.");
+            return;
+        }
+
+        Long projId = (Long) model.getValueAt(row, 0);
+        String title = (String) model.getValueAt(row, 1);
+
+        try {
+            JFileChooser fileChooser = new JFileChooser();
+            fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+            fileChooser.setSelectedFile(new File("project_team_" + projId + ".csv"));
+            fileChooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
+
+            int result = fileChooser.showSaveDialog(this);
+            if (result != JFileChooser.APPROVE_OPTION) return;
+
+            File file = fileChooser.getSelectedFile();
+            if (!file.getName().toLowerCase().endsWith(".csv")) {
+                file = new File(file.getAbsolutePath() + ".csv");
+            }
+
+            exportTeamToCsv(file, projId, title);
+            Dialogs.success(this, "Team report exported successfully to:\n" + file.getAbsolutePath());
+        } catch (Exception ex) {
+            Dialogs.error(this, "Export failed: " + ex.getMessage());
+        }
+    }
+
+    private void exportTeamToCsv(File file, Long projectId, String projectTitle) throws Exception {
+        List<Employee> team = projDAO.getTeamByProject(projectId);
+
+        StringBuilder csv = new StringBuilder();
+        csv.append("Project ID,").append(projectId).append("\n");
+        csv.append("Project Title,").append(escapeCsv(projectTitle)).append("\n\n");
+        csv.append("Employee ID,Employee,Role,Status\n");
+
+        for (Employee e : team) {
+            csv.append(e.getId()).append(",");
+            String name = e.getFullName() + (e.isActive() ? "" : " [INACTIVE]");
+            csv.append(escapeCsv(name)).append(",");
+            csv.append(escapeCsv(e.getRole().getTitle())).append(",");
+            csv.append(e.isActive() ? "ACTIVE" : "INACTIVE").append("\n");
+        }
+
+        if (team.isEmpty()) {
+            csv.append("(No team members assigned)");
+        }
+
+        Files.write(file.toPath(), csv.toString().getBytes());
+    }
+
+    private String escapeCsv(String value) {
+        if (value == null) return "";
+        String text = value;
+        boolean needsQuotes = text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r");
+        if (text.contains("\"")) {
+            text = text.replace("\"", "\"\"");
+        }
+        return needsQuotes ? "\"" + text + "\"" : text;
+    }
+
+    private boolean hasAdminOrHRPermission() {
+        String sysRole = loggedInUser.getSystemRole();
+        String roleTitle = loggedInUser.getRole().getTitle();
+
+        // Sistem rolu HR olsa bile rol unvani Intern ise izin verme
+        if ("Intern".equalsIgnoreCase(roleTitle)) {
+            return false;
+        }
+
+        // Sistem rolu ADMIN veya HR ise izin ver
+        return "ADMIN".equalsIgnoreCase(sysRole) || "HR".equalsIgnoreCase(sysRole);
     }
 }

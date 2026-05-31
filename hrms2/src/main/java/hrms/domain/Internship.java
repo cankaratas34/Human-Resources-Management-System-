@@ -2,15 +2,6 @@ package hrms.domain;
 
 import java.time.LocalDate;
 
-/**
- * Internship.java
- * package: hrms.domain
- * Week 4: Builder Pattern
- * Maps to: internships table — 1:1 with employees
- *
- * Rule: Only INTERN employees can have an internship record.
- *       Enforced both here (Builder) and in DB (trg_internship_check).
- */
 public class Internship {
 
     private Long      id;
@@ -59,7 +50,7 @@ public class Internship {
         return employee.getFullName() + " @ " + universityName + " [" + status + "]";
     }
 
-    // ── Builder Pattern ───────────────────────────────────
+    // ── Builder Deseni ───────────────────────────────────
     public static class Builder {
         private final Employee employee;
         private final String   universityName;

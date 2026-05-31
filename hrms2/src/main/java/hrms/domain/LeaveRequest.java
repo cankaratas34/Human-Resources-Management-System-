@@ -4,25 +4,16 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
-/**
- * LeaveRequest.java
- * package: hrms.domain
- * Week 4: Factory Pattern — created via LeaveRequestFactory
- * Maps to: leave_requests table
- *
- * STORED column: total_days = DATEDIFF(end, start) + 1 (DB calculates)
- * Status flow: PENDING -> APPROVED / REJECTED / CANCELLED
- */
 public class LeaveRequest {
 
     private Long          id;
     private Employee      employee;
-    private String        leaveType;   // ANNUAL_LEAVE|SICK_LEAVE|CASUAL_LEAVE|PRIVILEGE_LEAVE
+    private String        leaveType;   // Izin tipi: ANNUAL_LEAVE|SICK_LEAVE|CASUAL_LEAVE|PRIVILEGE_LEAVE
     private LocalDate     startDate;
     private LocalDate     endDate;
-    private int           totalDays;   // STORED — DB authoritative, set locally for display
+    private int           totalDays;   // STORED — DB belirleyicidir, ekranda gosterim icin yerelde atanir
     private String        reason;
-    private String        status;      // PENDING|APPROVED|REJECTED|CANCELLED
+    private String        status;      // Durum: PENDING|APPROVED|REJECTED|CANCELLED
     private Employee      approvedBy;
     private LocalDateTime createdAt;
 

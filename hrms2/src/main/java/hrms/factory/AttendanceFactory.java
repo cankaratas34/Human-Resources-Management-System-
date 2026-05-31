@@ -6,15 +6,7 @@ import hrms.domain.Employee;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/**
- * AttendanceFactory.java  —  Factory Pattern
- * package: hrms.factory
- * Week 4: Factory Pattern
- *
- * Centralizes attendance record creation.
- * Caller only provides: which employee (+ optional entry type).
- * work_date = today, status = PRESENT, check_in = now() are auto-set.
- */
+
 public class AttendanceFactory {
 
     private AttendanceFactory() {}

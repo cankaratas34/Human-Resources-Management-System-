@@ -11,15 +11,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * EmployeeDAO.java
- * package: hrms.dao
- * Week 6: DAO Layer + JDBC
- *
- * Trigger notes:
- *   trg_after_employee_insert  -> 4 leave_balance rows created automatically on INSERT
- *   trg_salary_change          -> audit_logs entry written automatically on salary UPDATE
- */
 public class EmployeeDAO {
 
     private final AppLogger    logger  = AppLogger.getInstance();
@@ -72,7 +63,7 @@ public class EmployeeDAO {
         if (rs.next()) emp.setId(rs.getLong(1));
         rs.close(); ps.close();
 
-        // trg_after_employee_insert fires here -> leave_balance rows created automatically
+        // trg_after_employee_insert burada tetiklenir -> leave_balance satirlari otomatik olusturulur
         logger.logCreate(emp.getId(), "employees",
                 emp.getFullName() + " added [" + emp.getEmploymentStatus() + "]");
     }
@@ -87,7 +78,7 @@ public class EmployeeDAO {
         ps.executeUpdate(); ps.close();
     }
 
-    // trg_salary_change fires automatically when base_salary changes
+    // base_salary degistiginde trg_salary_change otomatik tetiklenir
     public void updateSalary(Employee emp) throws SQLException {
         String sql = "UPDATE employees SET base_salary = ? WHERE id = ?";
         Connection conn = DbInit.getInstance().getConnection();
@@ -95,7 +86,7 @@ public class EmployeeDAO {
         ps.setBigDecimal(1, emp.getBaseSalary());
         ps.setLong(2, emp.getId());
         ps.executeUpdate(); ps.close();
-        // Trigger writes audit_log automatically
+        // Tetikleyici, audit_log'a otomatik olarak kayıt yazar.
     }
 
     // Mevcut softDelete metodun (Bunu kullanacağız)
@@ -146,22 +137,22 @@ public class EmployeeDAO {
         String sql = "SELECT * FROM employees WHERE is_active = 1 "
                    + "ORDER BY last_name, first_name";
         Connection conn = DbInit.getInstance().getConnection();
-        Statement st = conn.createStatement();
-        ResultSet rs = st.executeQuery(sql);
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery();
         List<Employee> list = new ArrayList<>();
         while (rs.next()) list.add(mapRow(rs));
-        rs.close(); st.close();
+        rs.close(); ps.close();
         return list;
     }
 
     public List<Employee> findAllInactive() throws SQLException {
         String sql = "SELECT * FROM employees WHERE is_active = 0 ORDER BY first_name, last_name";
         Connection conn = DbInit.getInstance().getConnection();
-        Statement st = conn.createStatement();
-        ResultSet rs = st.executeQuery(sql);
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery();
         List<Employee> list = new ArrayList<>();
         while (rs.next()) list.add(mapRow(rs));
-        rs.close(); st.close();
+        rs.close(); ps.close();
         return list;
     }
 
@@ -177,23 +168,46 @@ public class EmployeeDAO {
         return list;
     }
 
-    // Maps ResultSet row to Employee using Builder Pattern
+    public List<Employee> findByDepartmentForReporting(Long deptId) throws SQLException {
+        String sql = "SELECT * FROM employees WHERE department_id = ? ORDER BY last_name, first_name";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, deptId);
+        ResultSet rs = ps.executeQuery();
+        List<Employee> list = new ArrayList<>();
+        while (rs.next()) list.add(mapRow(rs));
+        rs.close(); ps.close();
+        return list;
+    }
+
+    // ResultSet satirini Builder deseni kullanarak Employee nesnesine donusturur
     private Employee mapRow(ResultSet rs) throws SQLException {
-        Department dept = deptDAO.findById(rs.getLong("department_id"));
-        Role       role = roleDAO.findById(rs.getLong("role_id"));
+        long empId = rs.getLong("id");
+        long deptId = rs.getLong("department_id");
+        long roleId = rs.getLong("role_id");
+
+        Department dept = deptDAO.findById(deptId);
+        if (dept == null) {
+            throw new SQLException("Department not found for employee " + empId + " (dept_id=" + deptId + ")");
+        }
+
+        Role role = roleDAO.findById(roleId);
+        if (role == null) {
+            throw new SQLException("Role not found for employee " + empId + " (role_id=" + roleId + ")");
+        }
 
         Date bd = rs.getDate("birth_date");
         LocalDate birthDate = (bd != null) ? bd.toLocalDate() : LocalDate.of(1990, 1, 1);
 
         String username = rs.getString("username");
         if (username == null || username.trim().isEmpty()) {
-            username = "user" + rs.getLong("id");
+            username = "user" + empId;
         }
 
         Employee emp = new Employee.Builder(
                 rs.getString("national_id"),
                 rs.getString("email"))
-            .id(rs.getLong("id"))
+            .id(empId)
             .firstName(rs.getString("first_name"))
             .lastName(rs.getString("last_name"))
             .phone(rs.getString("phone"))
@@ -214,7 +228,7 @@ public class EmployeeDAO {
 
         emp.setActive(rs.getBoolean("is_active"));
 
-        // Shallow manager reference — only stores ID to avoid infinite recursion
+        // Sonsuz ozyinelemeyi onlemek icin yoneticiye sadece yuzeysel (ID bazli) referans tutulur
         long mgId = rs.getLong("manager_id");
         if (!rs.wasNull()) {
             Employee placeholder = new Employee.Builder("00000000000", "mgr@placeholder.com")
@@ -267,7 +281,11 @@ public class EmployeeDAO {
         ps.setString(15, emp.getPasswordHash());
         ps.setString(16, emp.getSystemRole().toUpperCase());
         ps.setLong(17, emp.getId());
-        ps.executeUpdate();
+        int updated = ps.executeUpdate();
         ps.close();
+
+        if (updated == 0) {
+            throw new SQLException("Employee update failed: no rows affected for id=" + emp.getId());
+        }
     }
 }

@@ -8,15 +8,6 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * LeaveBalanceDAO.java
- * package: hrms.dao
- * Week 6: DAO Layer + JDBC
- *
- * Rows are created automatically by trg_after_employee_insert.
- * This DAO is mainly READ-ONLY.
- * available_days is a STORED column — never write it, only read it.
- */
 public class LeaveBalanceDAO {
 
     private final EmployeeDAO empDAO = new EmployeeDAO();
@@ -51,7 +42,7 @@ public class LeaveBalanceDAO {
         b.setLeaveType(rs.getString("leave_type"));
         b.setTotalDays(rs.getInt("total_days"));
         b.setUsedDays(rs.getInt("used_days"));
-        b.setAvailableDays(rs.getInt("available_days")); // STORED — read only
+        b.setAvailableDays(rs.getInt("available_days")); // STORED — sadece okunur
         b.setEmployee(empDAO.findById(rs.getLong("employee_id")));
         return b;
     }

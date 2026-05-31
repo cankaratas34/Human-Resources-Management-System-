@@ -1,13 +1,5 @@
 package hrms.domain;
 
-/**
- * LeaveBalance.java
- * package: hrms.domain
- * Maps to: leave_balances table
- *
- * Rows created automatically by trigger trg_after_employee_insert.
- * available_days is a STORED column — DB calculates, Java only reads.
- */
 public class LeaveBalance {
 
     private Long     id;
@@ -15,7 +7,7 @@ public class LeaveBalance {
     private String   leaveType;
     private int      totalDays;
     private int      usedDays;
-    private int      availableDays; // STORED — read only
+    private int      availableDays; // STORED — sadece okunur
 
     public LeaveBalance() {}
 

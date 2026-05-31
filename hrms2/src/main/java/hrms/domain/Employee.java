@@ -4,16 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Employee.java  —  extends Person
- * package: hrms.domain
- *
- * Week 2: Inheritance  — extends Person
- * Week 4: Builder Pattern — 19 fields, readable construction
- *
- * employment_status: FULL_TIME | PART_TIME | INTERN | CONTRACTOR
- * system_role:       ADMIN | HR | MANAGER | EMPLOYEE
- */
 public class Employee extends Person {
 
     private LocalDate     hireDate;
@@ -29,7 +19,7 @@ public class Employee extends Person {
     private boolean       isActive;
     private LocalDateTime createdAt;
 
-    // Private — only Builder creates instances
+    // Private — nesneleri sadece Builder olusturur
     protected Employee(Builder b) {
         super(b.id, b.firstName, b.lastName, b.nationalId, b.email,
               b.phone, b.gender, b.birthDate, b.bloodType, b.address);
@@ -57,7 +47,7 @@ public class Employee extends Person {
         this.id = id;
     }
 
-    // Getters & Setters
+    // Getter ve Setter'lar
     public LocalDate     getHireDate()               { return hireDate; }
     public void          setHireDate(LocalDate v)     { this.hireDate = v; }
     public BigDecimal    getBaseSalary()              { return baseSalary; }
@@ -84,15 +74,15 @@ public class Employee extends Person {
     public void          setCreatedAt(LocalDateTime v){ this.createdAt = v; }
 
     // =========================================================
-    // Week 4 — BUILDER PATTERN
+    // Hafta 4 — Builder Deseni
     // =========================================================
     public static class Builder {
 
-        // Required
+        // Zorunlu alanlar
         private final String nationalId;
         private final String email;
 
-        // Optional with defaults
+        // Varsayilan degerli opsiyonel alanlar
         private Long       id               = null;
         private String     firstName        = "";
         private String     lastName         = "";

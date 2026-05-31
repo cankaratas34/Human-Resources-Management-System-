@@ -9,11 +9,6 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * RoleDAO.java
- * package: hrms.dao
- * Week 6: DAO Layer + JDBC
- */
 public class RoleDAO {
 
     private final AppLogger      logger  = AppLogger.getInstance();
@@ -64,11 +59,11 @@ public class RoleDAO {
     public List<Role> findAll() throws SQLException {
         String sql = "SELECT * FROM roles WHERE is_active = 1 ORDER BY title";
         Connection conn = DbInit.getInstance().getConnection();
-        Statement st = conn.createStatement();
-        ResultSet rs = st.executeQuery(sql);
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery();
         List<Role> list = new ArrayList<>();
         while (rs.next()) list.add(mapRow(rs));
-        rs.close(); st.close();
+        rs.close(); ps.close();
         return list;
     }
 

@@ -9,10 +9,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * AllowanceDAO.java
- * package: hrms.dao
- */
+
 public class AllowanceDAO {
 
     private final AppLogger   logger = AppLogger.getInstance();

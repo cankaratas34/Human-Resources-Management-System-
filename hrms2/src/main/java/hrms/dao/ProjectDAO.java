@@ -10,19 +10,50 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * ProjectDAO.java
- * package: hrms.dao
- * Handles both projects and employee_projects (N:M bridge) tables.
- */
 public class ProjectDAO {
 
     private final AppLogger     logger  = AppLogger.getInstance();
     private final DepartmentDAO deptDAO = new DepartmentDAO();
     private final EmployeeDAO   empDAO  = new EmployeeDAO();
 
+    private void ensureProjectSchema() throws SQLException {
+        String sql = "IF OBJECT_ID('dbo.projects', 'U') IS NULL "
+                + "BEGIN "
+                + "CREATE TABLE dbo.projects ("
+                + "id BIGINT IDENTITY(1,1) PRIMARY KEY,"
+                + "title VARCHAR(255) NOT NULL,"
+                + "description VARCHAR(1000) NULL,"
+                + "start_date DATE NOT NULL,"
+                + "deadline DATE NOT NULL,"
+                + "budget DECIMAL(18,2) NULL,"
+                + "department_id BIGINT NOT NULL,"
+                + "status VARCHAR(50) NOT NULL CONSTRAINT DF_projects_status DEFAULT 'IN_PROGRESS',"
+                + "is_active BIT NOT NULL CONSTRAINT DF_projects_is_active DEFAULT 1,"
+                + "CONSTRAINT FK_projects_department FOREIGN KEY (department_id) REFERENCES dbo.departments(id)"
+                + ") "
+                + "END;"
+                + "IF OBJECT_ID('dbo.employee_projects', 'U') IS NULL "
+                + "BEGIN "
+                + "CREATE TABLE dbo.employee_projects ("
+                + "project_id BIGINT NOT NULL,"
+                + "employee_id BIGINT NOT NULL,"
+                + "assigned_role VARCHAR(100) NULL,"
+                + "assigned_date DATE NOT NULL CONSTRAINT DF_employee_projects_assigned_date DEFAULT CAST(GETDATE() AS DATE),"
+                + "CONSTRAINT PK_employee_projects PRIMARY KEY (project_id, employee_id),"
+                + "CONSTRAINT FK_employee_projects_project FOREIGN KEY (project_id) REFERENCES dbo.projects(id),"
+                + "CONSTRAINT FK_employee_projects_employee FOREIGN KEY (employee_id) REFERENCES dbo.employees(id)"
+                + ") "
+                + "END;";
+
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.execute();
+        ps.close();
+    }
+
     public void save(Project p) throws SQLException {
-        String sql = "INSERT INTO projects "
+        ensureProjectSchema();
+        String sql = "INSERT INTO dbo.projects "
                    + "(title, description, start_date, deadline, budget, "
                    + " department_id, status, is_active) VALUES (?,?,?,?,?,?,?,?)";
         Connection conn = DbInit.getInstance().getConnection();
@@ -43,21 +74,24 @@ public class ProjectDAO {
     }
 
     public void assignEmployee(Long projectId, Long employeeId, String role) throws SQLException {
-        String sql = "INSERT INTO employee_projects "
+        ensureProjectSchema();
+        String sql = "INSERT INTO dbo.employee_projects "
                    + "(project_id, employee_id, assigned_role, assigned_date) "
-                   + "VALUES (?,?,?,CURDATE())";
+                   + "VALUES (?,?,?,?)";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, projectId);
         ps.setLong(2, employeeId);
         ps.setString(3, role);
+        ps.setDate(4, new Date(System.currentTimeMillis()));
         ps.executeUpdate(); ps.close();
         logger.logCreate(null, "employee_projects",
                 "Emp " + employeeId + " -> Project " + projectId + " as " + role);
     }
 
     public List<Employee> getTeamByProject(Long projectId) throws SQLException {
-        String sql = "SELECT employee_id FROM employee_projects WHERE project_id = ?";
+        ensureProjectSchema();
+        String sql = "SELECT employee_id FROM dbo.employee_projects WHERE project_id = ?";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, projectId);
@@ -69,18 +103,20 @@ public class ProjectDAO {
     }
 
     public List<Project> findAllActive() throws SQLException {
-        String sql = "SELECT * FROM projects WHERE is_active = 1 ORDER BY deadline ASC";
+        ensureProjectSchema();
+        String sql = "SELECT * FROM dbo.projects WHERE is_active = 1 ORDER BY deadline ASC";
         Connection conn = DbInit.getInstance().getConnection();
-        Statement st = conn.createStatement();
-        ResultSet rs = st.executeQuery(sql);
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery();
         List<Project> list = new ArrayList<>();
         while (rs.next()) list.add(mapRow(rs));
-        rs.close(); st.close();
+        rs.close(); ps.close();
         return list;
     }
 
     public Project findById(Long id) throws SQLException {
-        String sql = "SELECT * FROM projects WHERE id = ?";
+        ensureProjectSchema();
+        String sql = "SELECT * FROM dbo.projects WHERE id = ?";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, id);
@@ -91,7 +127,8 @@ public class ProjectDAO {
     }
 
     public void updateStatus(Long projectId, String status, Long actorId) throws SQLException {
-        String sql = "UPDATE projects SET status = ? WHERE id = ?";
+        ensureProjectSchema();
+        String sql = "UPDATE dbo.projects SET status = ? WHERE id = ?";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setString(1, status.toUpperCase());

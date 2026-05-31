@@ -3,12 +3,6 @@ package hrms.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * Project.java
- * package: hrms.domain
- * Maps to: projects table
- * IJCRT reference: "Create/Manage Projects" module
- */
 public class Project {
 
     private Long       id;
@@ -18,7 +12,7 @@ public class Project {
     private LocalDate  deadline;
     private BigDecimal budget;
     private Department department;
-    private String     status;   // PENDING | IN_PROGRESS | COMPLETED | ON_HOLD
+    private String     status;   // Durum: PENDING | IN_PROGRESS | COMPLETED | ON_HOLD
     private boolean    isActive;
 
     public Project(String title, Department department,

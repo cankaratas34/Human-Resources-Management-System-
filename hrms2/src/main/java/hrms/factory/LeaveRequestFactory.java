@@ -7,13 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
-/**
- * LeaveRequestFactory.java  —  Factory Pattern
- * package: hrms.factory
- * Week 4: Factory Pattern
- *
- * status = PENDING, createdAt = now(), approvedBy = null are auto-set.
- */
+
 public class LeaveRequestFactory {
 
     private LeaveRequestFactory() {}

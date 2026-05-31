@@ -1,10 +1,7 @@
 package hrms.domain;
 
-/**
- * Department.java
- * package: hrms.domain
- * Maps to: departments table
- */
+import java.util.Objects;
+
 public class Department {
 
     public enum WorkType { OFFICE, REMOTE, HYBRID }
@@ -15,7 +12,7 @@ public class Department {
     private String   budgetCode;
     private WorkType workType;
     private boolean  isActive;
-    private Employee manager;   // manager_id FK (nullable)
+    private Employee manager;   // manager_id dis anahtari (bos olabilir)
 
     public Department(String name, String location,
                       String budgetCode, WorkType workType) {
@@ -44,6 +41,20 @@ public class Department {
     public void     setActive(boolean v)    { this.isActive = v; }
     public Employee getManager()            { return manager; }
     public void     setManager(Employee v)  { this.manager = v; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Department)) return false;
+        Department that = (Department) o;
+        if (id != null && that.id != null) return Objects.equals(id, that.id);
+        return Objects.equals(name, that.name) && Objects.equals(location, that.location);
+    }
+
+    @Override
+    public int hashCode() {
+        return id != null ? Objects.hash(id) : Objects.hash(name, location);
+    }
 
     @Override
     public String toString() { return name + " (" + location + ")"; }

@@ -3,15 +3,6 @@ package hrms.domain;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/**
- * Attendance.java
- * package: hrms.domain
- * Week 4: Factory Pattern — created via AttendanceFactory
- * Maps to: attendance table
- *
- * DB constraint: UNIQUE (employee_id, work_date)
- * DB constraint: check_out > check_in (or NULL)
- */
 public class Attendance {
 
     private Long      id;
@@ -19,8 +10,8 @@ public class Attendance {
     private LocalDate workDate;
     private LocalTime checkIn;
     private LocalTime checkOut;
-    private String    entryType; // OFFICE | REMOTE | FIELD
-    private String    status;    // PRESENT | ABSENT | LATE | ON_LEAVE | HOLIDAY
+    private String    entryType; // Giris tipi: OFFICE | REMOTE | FIELD
+    private String    status;    // Durum: PRESENT | ABSENT | LATE | ON_LEAVE | HOLIDAY
 
     public Attendance() {}
 

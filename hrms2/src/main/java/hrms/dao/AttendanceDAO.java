@@ -2,17 +2,12 @@ package hrms.dao;
 
 import hrms.db.DbInit;
 import hrms.domain.Attendance;
-import hrms.domain.Employee;
-import hrms.singleton.AppLogger;
 
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * AttendanceDAO.java
- * package: hrms.dao
- */
+
 public class AttendanceDAO {
 
     private final EmployeeDAO empDAO = new EmployeeDAO();
@@ -49,14 +44,30 @@ public class AttendanceDAO {
     }
 
     public Attendance findTodayByEmployee(Long empId) throws SQLException {
-        String sql = "SELECT * FROM attendance WHERE employee_id = ? AND work_date = CURDATE()";
+        return findByEmployeeAndDate(empId, java.time.LocalDate.now());
+    }
+
+    public Attendance findByEmployeeAndDate(Long empId, java.time.LocalDate workDate) throws SQLException {
+        String sql = "SELECT * FROM attendance WHERE employee_id = ? AND work_date = ?";
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, empId);
+        ps.setDate(2, Date.valueOf(workDate));
         ResultSet rs = ps.executeQuery();
         Attendance att = rs.next() ? mapRow(rs) : null;
         rs.close(); ps.close();
         return att;
+    }
+
+    public int deleteByEmployeeAndDate(Long empId, java.time.LocalDate workDate) throws SQLException {
+        String sql = "DELETE FROM attendance WHERE employee_id = ? AND work_date = ?";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ps.setLong(1, empId);
+        ps.setDate(2, Date.valueOf(workDate));
+        int affected = ps.executeUpdate();
+        ps.close();
+        return affected;
     }
 
     public List<Attendance> findByEmployee(Long empId) throws SQLException {
@@ -64,6 +75,17 @@ public class AttendanceDAO {
         Connection conn = DbInit.getInstance().getConnection();
         PreparedStatement ps = conn.prepareStatement(sql);
         ps.setLong(1, empId);
+        ResultSet rs = ps.executeQuery();
+        List<Attendance> list = new ArrayList<>();
+        while (rs.next()) list.add(mapRow(rs));
+        rs.close(); ps.close();
+        return list;
+    }
+
+    public List<Attendance> findAllRecent() throws SQLException {
+        String sql = "SELECT * FROM attendance ORDER BY work_date DESC, check_in DESC";
+        Connection conn = DbInit.getInstance().getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql);
         ResultSet rs = ps.executeQuery();
         List<Attendance> list = new ArrayList<>();
         while (rs.next()) list.add(mapRow(rs));

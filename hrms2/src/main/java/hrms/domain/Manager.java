@@ -1,10 +1,5 @@
 package hrms.domain;
 
-/**
- * Manager.java  —  extends Employee
- * package: hrms.domain
- * Week 2: Polymorphism
- */
 public class Manager extends Employee {
 
     public Manager(Employee.Builder b) { super(b); }

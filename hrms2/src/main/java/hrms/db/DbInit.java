@@ -4,38 +4,40 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-/**
- * DbInit.java  —  MS SQL Server Singleton Connection
- * Updated for MS SQL Server (SSMS) - Final Version
- */
 public class DbInit {
 
-    // MS SQL Server bağlantı adresi (URL)
-    private static final String URL = "jdbc:sqlserver://localhost:1433;"
-            + "databaseName=hr_db;"
-            + "encrypt=true;"
-            + "trustServerCertificate=true;";
-
-    // Buradaki değişkenleri sadece birer kez tanımlıyoruz
-    private static final String USER     = "sa";
-    private static final String PASSWORD = "123456";
+    // JDBC URL: Sunucu, Veritabanı adı ve Güvenlik ayarları tam haliyle eklendi.
+    private static final String URL =
+            "jdbc:sqlserver://localhost\\SQLEXPRESS;"
+                    + "databaseName=hr_db;"
+                    + "encrypt=true;"
+                    + "trustServerCertificate=true;"
+                    + "integratedSecurity=true;";
 
     private static DbInit instance;
     private Connection connection;
 
     private DbInit() {
         try {
+            // ÖNEMLİ: Java'ya projenin ana dizinindeki DLL dosyasını görmesini söylüyoruz.
+            System.setProperty("java.library.path", System.getProperty("user.dir"));
+
             // MS SQL Sürücüsünü yüklüyoruz
             Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
-            this.connection = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("[DbInit] MS SQL Server'a başarıyla bağlanıldı.");
+
+            // Windows Authentication ile bağlantı kuruluyor
+            this.connection = DriverManager.getConnection(URL);
+            System.out.println("[DbInit] MS SQL Server'a başarıyla bağlanıldı (Windows Auth).");
+
         } catch (ClassNotFoundException e) {
             throw new RuntimeException(
-                    "[DbInit] MS SQL Sürücüsü bulunamadı! pom.xml'e mssql-jdbc eklemelisin.", e);
+                    "[DbInit] MS SQL Sürücüsü bulunamadı! pom.xml'e mssql-jdbc eklemelisin.\n"
+                            + "Eğer Maven dependency'leri indirmemişse: mvn clean install", e);
         } catch (SQLException e) {
             throw new RuntimeException(
-                    "[DbInit] Veritabanına bağlanılamadı. URL/Kullanıcı/Şifre kontrol et.\n"
-                            + "URL: " + URL, e);
+                    "[DbInit] Veritabanına bağlanılamadı. URL/Instance/Database kontrol et.\n"
+                            + "URL: " + URL + "\n"
+                            + "Hata: " + e.getMessage(), e);
         }
     }
 
@@ -49,7 +51,7 @@ public class DbInit {
     public Connection getConnection() {
         try {
             if (connection == null || connection.isClosed()) {
-                connection = DriverManager.getConnection(URL, USER, PASSWORD);
+                connection = DriverManager.getConnection(URL);
             }
         } catch (SQLException e) {
             throw new RuntimeException("[DbInit] Yeniden bağlantı başarısız.", e);

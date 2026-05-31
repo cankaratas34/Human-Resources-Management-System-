@@ -8,11 +8,6 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * InternshipDAO.java
- * package: hrms.dao
- * trg_internship_check BEFORE INSERT — only INTERN employees allowed.
- */
 public class InternshipDAO {
 
     private final AppLogger   logger = AppLogger.getInstance();
@@ -65,11 +60,11 @@ public class InternshipDAO {
     public List<Internship> findAllActive() throws SQLException {
         String sql = "SELECT * FROM internships WHERE status = 'ACTIVE'";
         Connection conn = DbInit.getInstance().getConnection();
-        Statement st = conn.createStatement();
-        ResultSet rs = st.executeQuery(sql);
+        PreparedStatement ps = conn.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery();
         List<Internship> list = new ArrayList<>();
         while (rs.next()) list.add(mapRow(rs));
-        rs.close(); st.close();
+        rs.close(); ps.close();
         return list;
     }
 

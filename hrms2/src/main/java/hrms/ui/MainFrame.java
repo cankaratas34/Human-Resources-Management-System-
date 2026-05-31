@@ -3,34 +3,30 @@ package hrms.ui;
 import hrms.Main;
 import hrms.db.DbInit;
 import hrms.domain.Employee;
+import hrms.service.ShiftService;
 import hrms.singleton.AppLogger;
 
 import javax.swing.*;
 import java.awt.*;
+import java.time.LocalDate;
 
-/**
- * MainFrame.java  —  Swing Main Window
- * package: hrms.ui
- * Week 5: Swing MVC Architecture
- *
- * Tabbed interface with panels for each module:
- *   - Employees
- *   - Departments
- *   - Leave Requests
- *   - Performance
- *   - Projects
- */
+
 public class MainFrame extends JFrame {
 
     private final AppLogger logger = AppLogger.getInstance();
     private final Employee loggedInUser;
+    private final ShiftService shiftService = new ShiftService();
 
-    // Panels (one per module)
+    // Paneller (her modul icin bir tane)
+    private DashboardPanel    dashboardPanel;
     private EmployeePanel     employeePanel;
     private DepartmentPanel   departmentPanel;
+    private AttendancePanel   attendancePanel;
+    private ExpensePanel      expensePanel;
     private LeavePanel        leavePanel;
     private PerformancePanel  performancePanel;
     private ProjectPanel      projectPanel;
+    private JLabel statusLabel;
 
     public MainFrame(Employee loggedInUser) {
         this.loggedInUser = loggedInUser;
@@ -42,9 +38,9 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setSize(1200, 750);
         setMinimumSize(new Dimension(900, 600));
-        setLocationRelativeTo(null); // centre on screen
+        setLocationRelativeTo(null); // ekranda ortala
 
-        // Shutdown hook — close DB cleanly
+        // Kapanis kancasi — DB baglantisini duzgun kapat
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosing(java.awt.event.WindowEvent e) {
@@ -59,10 +55,10 @@ public class MainFrame extends JFrame {
             }
         });
 
-        // ── Top menu bar ──────────────────────────────────
+        // ── Ust menu cubugu ───────────────────────────────
         setJMenuBar(buildMenuBar());
 
-        // ── Header panel ──────────────────────────────────
+        // ── Baslik paneli ─────────────────────────────────
         JPanel header = new JPanel(new BorderLayout());
         header.setBackground(new Color(30, 50, 100));
         header.setPreferredSize(new Dimension(0, 55));
@@ -103,32 +99,61 @@ public class MainFrame extends JFrame {
         header.add(eastPanel, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
-        // ── Tabbed pane ───────────────────────────────────
+        // ── Sekmeli panel ─────────────────────────────────
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(new Font("SansSerif", Font.PLAIN, 13));
 
+        dashboardPanel   = new DashboardPanel(loggedInUser);
         employeePanel    = new EmployeePanel(loggedInUser);
         departmentPanel  = new DepartmentPanel(loggedInUser);
+        attendancePanel  = new AttendancePanel(loggedInUser);
+        expensePanel     = new ExpensePanel(loggedInUser);
         leavePanel       = new LeavePanel(loggedInUser);
         performancePanel = new PerformancePanel(loggedInUser);
         projectPanel     = new ProjectPanel(loggedInUser);
 
+        tabs.addTab("📊  Dashboard",    dashboardPanel);
         tabs.addTab("👥  Employees",    employeePanel);
         tabs.addTab("🏢  Departments",  departmentPanel);
+        tabs.addTab("⏱  Attendance",   attendancePanel);
+        tabs.addTab("💰  Expenses",     expensePanel);
         tabs.addTab("📅  Leave",        leavePanel);
         tabs.addTab("⭐  Performance",  performancePanel);
         tabs.addTab("📋  Projects",     projectPanel);
 
         add(tabs, BorderLayout.CENTER);
 
-        // ── Status bar ────────────────────────────────────
+        // ── Durum cubugu ──────────────────────────────────
         JPanel statusBar = new JPanel(new FlowLayout(FlowLayout.LEFT));
         statusBar.setBorder(BorderFactory.createEtchedBorder());
         statusBar.setPreferredSize(new Dimension(0, 28));
-        JLabel status = new JLabel("  Connected to hr_db  |  MS SQL Server");
-        status.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        statusBar.add(status);
+        statusLabel = new JLabel("  Connected to hr_db  |  MS SQL Server");
+        statusLabel.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        statusBar.add(statusLabel);
         add(statusBar, BorderLayout.SOUTH);
+
+        showShiftAssignmentNoticeIfNeeded();
+    }
+
+    private void showShiftAssignmentNoticeIfNeeded() {
+        try {
+            String role = loggedInUser.getSystemRole();
+            if ("ADMIN".equalsIgnoreCase(role)) {
+                return;
+            }
+
+            String notice = shiftService.buildTodayAssignmentNotice(loggedInUser.getId(), LocalDate.now());
+            if (notice == null || notice.isBlank()) {
+                return;
+            }
+
+            if (statusLabel != null) {
+                statusLabel.setText("  " + notice);
+            }
+            SwingUtilities.invokeLater(() -> Dialogs.info(this, notice, "Shift Notification"));
+        } catch (Exception ex) {
+            System.err.println("[MainFrame] Shift notification could not be shown: " + ex.getMessage());
+        }
     }
 
     private JMenuBar buildMenuBar() {

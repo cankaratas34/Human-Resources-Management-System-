@@ -3,16 +3,6 @@ package hrms.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * PerformanceReview.java
- * package: hrms.domain
- * Week 4: Builder Pattern
- * Maps to: performance_reviews table
- *
- * STORED column: overall_rating = (technical + soft) / 2.0 (DB calculates)
- * DB constraint: UNIQUE (employee_id, review_period)
- * DB constraint: scores BETWEEN 1 AND 5
- */
 public class PerformanceReview {
 
     private Long       id;
@@ -21,9 +11,13 @@ public class PerformanceReview {
     private String     reviewPeriod;      // "2026-Q1"
     private int        technicalScore;    // 1-5
     private int        softSkillsScore;   // 1-5
-    private BigDecimal overallRating;     // STORED — read only
+    private BigDecimal overallRating;     // STORED — sadece okunur
     private String     feedback;
     private LocalDate  reviewDate;
+    private String     workflowStatus;    // PENDING_HR | APPROVED_FINAL | EDITED_FINAL | DIRECT_HR_FINAL
+    private String     hrAction;          // APPROVE | EDIT | DIRECT_HR
+    private Employee   submittedBy;
+    private Employee   finalizedBy;
 
     private PerformanceReview(Builder b) {
         this.id              = b.id;
@@ -34,6 +28,10 @@ public class PerformanceReview {
         this.softSkillsScore = b.softSkillsScore;
         this.feedback        = b.feedback;
         this.reviewDate      = b.reviewDate;
+        this.workflowStatus  = b.workflowStatus;
+        this.hrAction        = b.hrAction;
+        this.submittedBy     = b.submittedBy;
+        this.finalizedBy     = b.finalizedBy;
     }
 
     public Long       getId()                        { return id; }
@@ -44,10 +42,18 @@ public class PerformanceReview {
     public int        getTechnicalScore()            { return technicalScore; }
     public int        getSoftSkillsScore()           { return softSkillsScore; }
     public BigDecimal getOverallRating()             { return overallRating; }
-    public void       setOverallRating(BigDecimal v) { this.overallRating = v; } // DAO only
+    public void       setOverallRating(BigDecimal v) { this.overallRating = v; } // Yalnizca DAO kullanir
     public String     getFeedback()                  { return feedback; }
     public void       setFeedback(String v)          { this.feedback = v; }
     public LocalDate  getReviewDate()                { return reviewDate; }
+    public String     getWorkflowStatus()            { return workflowStatus; }
+    public void       setWorkflowStatus(String v)    { this.workflowStatus = v; }
+    public String     getHrAction()                  { return hrAction; }
+    public void       setHrAction(String v)          { this.hrAction = v; }
+    public Employee   getSubmittedBy()               { return submittedBy; }
+    public void       setSubmittedBy(Employee v)     { this.submittedBy = v; }
+    public Employee   getFinalizedBy()               { return finalizedBy; }
+    public void       setFinalizedBy(Employee v)     { this.finalizedBy = v; }
 
     @Override
     public String toString() {
@@ -56,7 +62,7 @@ public class PerformanceReview {
              + " | Overall: " + overallRating;
     }
 
-    // ── Builder Pattern ───────────────────────────────────
+    // ── Builder Deseni ───────────────────────────────────
     public static class Builder {
         private final Employee employee;
         private final Employee reviewer;
@@ -66,6 +72,10 @@ public class PerformanceReview {
         private int       softSkillsScore = 0;
         private String    feedback        = "";
         private LocalDate reviewDate      = LocalDate.now();
+        private String    workflowStatus  = "PENDING_HR";
+        private String    hrAction        = null;
+        private Employee  submittedBy     = null;
+        private Employee  finalizedBy     = null;
 
         public Builder(Employee employee, Employee reviewer, String period) {
             this.employee     = employee;
@@ -86,6 +96,10 @@ public class PerformanceReview {
         }
         public Builder feedback(String v)      { this.feedback   = v; return this; }
         public Builder reviewDate(LocalDate v) { this.reviewDate = v; return this; }
+        public Builder workflowStatus(String v){ this.workflowStatus = v; return this; }
+        public Builder hrAction(String v)      { this.hrAction = v; return this; }
+        public Builder submittedBy(Employee v) { this.submittedBy = v; return this; }
+        public Builder finalizedBy(Employee v) { this.finalizedBy = v; return this; }
 
         public PerformanceReview build() {
             if (technicalScore == 0 || softSkillsScore == 0)

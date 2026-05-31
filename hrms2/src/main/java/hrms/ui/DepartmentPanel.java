@@ -10,10 +10,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.List;
 
-/**
- * DepartmentPanel.java
- * package: hrms.ui
- */
+
 public class DepartmentPanel extends JPanel {
 
     private final DepartmentDAO   deptDAO     = new DepartmentDAO();
@@ -32,7 +29,7 @@ public class DepartmentPanel extends JPanel {
     }
 
     private void buildTable() {
-        String[] cols = {"ID", "Name", "Location", "Budget Code", "Work Type", "Manager"};
+        String[] cols = {"ID", "Ad", "Konum", "Butce Kodu", "Calisma Tipi", "Yonetici"};
         model = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -45,22 +42,25 @@ public class DepartmentPanel extends JPanel {
 
     private void buildToolbar() {
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        JButton btnAdd     = new JButton("➕  Add Department");
-        JButton btnRefresh = new JButton("🔄  Refresh");
-        JButton btnDelete  = new JButton("🗑  Delete");
-        JButton btnEdit    = new JButton("✏️  Edit Department");
+        JButton btnAdd     = new JButton("➕  Departman Ekle");
+        JButton btnRefresh = new JButton("🔄  Yenile");
+        JButton btnDelete  = new JButton("🗑  Sil");
+        JButton btnEdit    = new JButton("✏️  Departman Duzenle");
+        JButton btnDetails = new JButton("📋 Detaylar");
 
         btnAdd.addActionListener(e -> showAddDialog());
         btnRefresh.addActionListener(e -> loadData());
         btnDelete.addActionListener(e -> deactivateSelected());
         btnEdit.addActionListener(e -> showEditDialog());
+        btnDetails.addActionListener(e -> showDetailsDialog());
 
         toolbar.add(btnAdd);
         toolbar.add(btnRefresh);
         toolbar.add(btnDelete);
         toolbar.add(btnEdit);
+        toolbar.add(btnDetails);
 
-        if (!loggedInUser.getSystemRole().equals("ADMIN")) {
+        if (!hasAdminOrHRPermission()) {
             btnAdd.setEnabled(false);
             btnDelete.setEnabled(false);
             btnEdit.setEnabled(false);
@@ -80,8 +80,7 @@ public class DepartmentPanel extends JPanel {
                 });
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Hata: " + ex.getMessage());
         }
     }
 
@@ -95,29 +94,27 @@ public class DepartmentPanel extends JPanel {
             JComboBox<String> cbType = new JComboBox<>(types);
 
             JComboBox<Employee> cbManager = new JComboBox<>();
-            cbManager.addItem(null); // No manager option
+            cbManager.addItem(null); // Yonetici yok secenegi
             for (Employee e : employees) {
                 cbManager.addItem(e);
             }
             cbManager.setRenderer((list, value, idx, sel, focus) -> {
-                if (value == null) return new JLabel("No Manager");
+                if (value == null) return new JLabel("Yonetici Yok");
                 return new JLabel(value.getFullName());
             });
 
             JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-            form.add(new JLabel("Department Name:")); form.add(name);
-            form.add(new JLabel("Location:"));        form.add(location);
-            form.add(new JLabel("Budget Code:"));     form.add(budgetCode);
-            form.add(new JLabel("Work Type:"));       form.add(cbType);
-            form.add(new JLabel("Manager:"));         form.add(cbManager);
+            form.add(new JLabel("Departman Adi:")); form.add(name);
+            form.add(new JLabel("Konum:"));         form.add(location);
+            form.add(new JLabel("Butce Kodu:"));    form.add(budgetCode);
+            form.add(new JLabel("Calisma Tipi:"));  form.add(cbType);
+            form.add(new JLabel("Yonetici:"));      form.add(cbManager);
 
-            int res = JOptionPane.showConfirmDialog(this, form,
-                "Add Department", JOptionPane.OK_CANCEL_OPTION);
+            int res = Dialogs.confirmOkCancel(this, form, "Departman Ekle");
             if (res != JOptionPane.OK_OPTION) return;
 
             if (name.getText().isBlank()) {
-                JOptionPane.showMessageDialog(this, "Name is required.", "Error",
-                    JOptionPane.ERROR_MESSAGE);
+                Dialogs.error(this, "Departman adi zorunludur.");
                 return;
             }
 
@@ -126,7 +123,7 @@ public class DepartmentPanel extends JPanel {
                 Department.WorkType.valueOf(cbType.getSelectedItem().toString()));
             deptDAO.save(d);
 
-            // Set manager if selected
+            // Yonetici secildiyse ata
             Employee manager = (Employee) cbManager.getSelectedItem();
             if (manager != null) {
                 d.setManager(manager);
@@ -134,18 +131,16 @@ public class DepartmentPanel extends JPanel {
             }
 
             loadData();
-            JOptionPane.showMessageDialog(this, "Department added! ID: " + d.getId());
+            Dialogs.success(this, "Departman eklendi! ID: " + d.getId());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Hata: " + ex.getMessage());
         }
     }
 
     private void showEditDialog() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a department to edit.",
-                "No selection", JOptionPane.WARNING_MESSAGE);
+            Dialogs.warn(this, "Duzenlemek icin bir departman secin.");
             return;
         }
 
@@ -162,30 +157,40 @@ public class DepartmentPanel extends JPanel {
             cbType.setSelectedItem(department.getWorkType().toString());
 
             JComboBox<Employee> cbManager = new JComboBox<>();
-            cbManager.addItem(null); // No manager option
+            cbManager.addItem(null); // Yonetici yok secenegi
             for (Employee e : employees) {
                 cbManager.addItem(e);
             }
-            cbManager.setSelectedItem(department.getManager());
+            // ID'ye gore yonetici sec (DAO cagrilarinda nesneler farkli olabilir)
+            if (department.getManager() != null && department.getManager().getId() != null) {
+                for (int i = 0; i < cbManager.getItemCount(); i++) {
+                    Employee e = cbManager.getItemAt(i);
+                    if (e != null && e.getId() != null
+                            && e.getId().equals(department.getManager().getId())) {
+                        cbManager.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            } else {
+                cbManager.setSelectedItem(null);
+            }
             cbManager.setRenderer((list, value, idx, sel, focus) -> {
-                if (value == null) return new JLabel("No Manager");
+                if (value == null) return new JLabel("Yonetici Yok");
                 return new JLabel(value.getFullName());
             });
 
             JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-            form.add(new JLabel("Department Name:")); form.add(name);
-            form.add(new JLabel("Location:"));        form.add(location);
-            form.add(new JLabel("Budget Code:"));     form.add(budgetCode);
-            form.add(new JLabel("Work Type:"));       form.add(cbType);
-            form.add(new JLabel("Manager:"));         form.add(cbManager);
+            form.add(new JLabel("Departman Adi:")); form.add(name);
+            form.add(new JLabel("Konum:"));         form.add(location);
+            form.add(new JLabel("Butce Kodu:"));    form.add(budgetCode);
+            form.add(new JLabel("Calisma Tipi:"));  form.add(cbType);
+            form.add(new JLabel("Yonetici:"));      form.add(cbManager);
 
-            int res = JOptionPane.showConfirmDialog(this, form,
-                "Edit Department", JOptionPane.OK_CANCEL_OPTION);
+            int res = Dialogs.confirmOkCancel(this, form, "Departman Duzenle");
             if (res != JOptionPane.OK_OPTION) return;
 
             if (name.getText().isBlank()) {
-                JOptionPane.showMessageDialog(this, "Name is required.", "Error",
-                    JOptionPane.ERROR_MESSAGE);
+                Dialogs.error(this, "Departman adi zorunludur.");
                 return;
             }
 
@@ -194,7 +199,7 @@ public class DepartmentPanel extends JPanel {
             department.setBudgetCode(budgetCode.getText().trim());
             department.setWorkType(Department.WorkType.valueOf(cbType.getSelectedItem().toString()));
 
-            // Set manager if selected
+            // Yonetici secildiyse ata
             Employee manager = (Employee) cbManager.getSelectedItem();
             if (manager != null) {
                 department.setManager(manager);
@@ -204,37 +209,100 @@ public class DepartmentPanel extends JPanel {
 
             deptDAO.updateDepartment(department);
             deptDAO.updateManager(department);
+
+            // Kaliciligi dogrulamak ve guvenilir kullanici geri bildirimi vermek icin DB'den tekrar oku
+            Department persisted = deptDAO.findById(department.getId());
+            boolean verified = UpdateVerify.verifyDepartment(persisted, department);
+
             loadData();
-            JOptionPane.showMessageDialog(this, "Department updated!");
+            if (verified) {
+                Dialogs.success(this, "Departman guncellendi ve veritabanindan dogrulandi!");
+            } else {
+                Dialogs.warn(this,
+                    "Departman guncelleme gonderildi, ancak dogrulama uyusmazligi tespit edildi. Lutfen yenileyip tekrar kontrol edin.");
+            }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Hata: " + ex.getMessage());
         }
     }
 
     private void deactivateSelected() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a department to delete.",
-                "No selection", JOptionPane.WARNING_MESSAGE);
+            Dialogs.warn(this, "Silmek icin bir departman secin.");
             return;
         }
 
         Long id = (Long) model.getValueAt(row, 0);
         String name = (String) model.getValueAt(row, 1);
 
-        int confirm = JOptionPane.showConfirmDialog(this,
-            "Confirm deletion of department \"" + name + "\"?", "Confirm Delete",
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        int confirm = Dialogs.confirmYesNo(this,
+            "\"" + name + "\" departmanini silmek istediginize emin misiniz?", "Silmeyi Onayla");
         if (confirm != JOptionPane.YES_OPTION) return;
 
         try {
             deptDAO.softDelete(id, loggedInUser.getId());
             loadData();
-            JOptionPane.showMessageDialog(this, "Department deactivated.");
+            Dialogs.info(this, "Departman pasife alindi.");
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(),
-                "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Hata: " + ex.getMessage());
         }
+    }
+
+    private void showDetailsDialog() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            Dialogs.warn(this, "Detaylarini gormek icin bir departman secin.");
+            return;
+        }
+
+        try {
+            Long id = (Long) model.getValueAt(row, 0);
+            Department dept = deptDAO.findById(id);
+            List<Employee> employees = empService.getByDepartmentForReporting(id);
+
+            JPanel panel = new JPanel(new BorderLayout());
+            JTextArea textArea = new JTextArea();
+            textArea.setEditable(false);
+            textArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
+            StringBuilder sb = new StringBuilder();
+            sb.append("Departman Detaylari:\n");
+            sb.append("ID: ").append(dept.getId()).append("\n");
+            sb.append("Ad: ").append(dept.getName()).append("\n");
+            sb.append("Konum: ").append(dept.getLocation()).append("\n");
+            sb.append("Butce Kodu: ").append(dept.getBudgetCode()).append("\n");
+            sb.append("Calisma Tipi: ").append(dept.getWorkType()).append("\n");
+            sb.append("Aktif: ").append(dept.isActive()).append("\n");
+            sb.append("Yonetici: ").append(dept.getManager() != null ? dept.getManager().getFullName() : "Yok").append("\n");
+            sb.append("\nBu departmandaki calisanlar:\n");
+            if (employees.isEmpty()) {
+                sb.append("Calisan bulunamadi.\n");
+            } else {
+                for (Employee e : employees) {
+                    sb.append("- ").append(e.getFullName())
+                      .append(" (").append(e.getRole().getTitle()).append(")")
+                      .append(e.isActive() ? "" : " [PASIF]")
+                      .append("\n");
+                }
+            }
+            textArea.setText(sb.toString());
+            panel.add(new JScrollPane(textArea), BorderLayout.CENTER);
+            Dialogs.info(this, panel, "Departman Detaylari");
+        } catch (Exception ex) {
+            Dialogs.error(this, "Hata: " + ex.getMessage());
+        }
+    }
+
+    private boolean hasAdminOrHRPermission() {
+        String sysRole = loggedInUser.getSystemRole();
+        String roleTitle = loggedInUser.getRole().getTitle();
+
+        // Sistem rolu HR olsa bile rol unvani Intern ise izin verme
+        if ("Intern".equalsIgnoreCase(roleTitle)) {
+            return false;
+        }
+
+        // Sistem rolu ADMIN veya HR ise izin ver
+        return "ADMIN".equalsIgnoreCase(sysRole) || "HR".equalsIgnoreCase(sysRole);
     }
 }

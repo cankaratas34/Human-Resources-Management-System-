@@ -9,9 +9,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
 
-/**
- * LoginDialog.java - Login panel for users and admin
- */
+
 public class LoginDialog extends JDialog {
 
     private JTextField usernameField;
@@ -70,7 +68,7 @@ public class LoginDialog extends JDialog {
             }
         });
 
-        // Enter key to login
+        // Enter tusu ile giris yap
         getRootPane().setDefaultButton(loginButton);
     }
 
@@ -79,7 +77,7 @@ public class LoginDialog extends JDialog {
         String password = new String(passwordField.getPassword());
 
         if (username.isEmpty() || password.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please enter username and password.", "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Please enter username and password.");
             return;
         }
 
@@ -90,10 +88,10 @@ public class LoginDialog extends JDialog {
                 loggedInUser = emp;
                 setVisible(false);
             } else {
-                JOptionPane.showMessageDialog(this, "Invalid username or password.", "Login Failed", JOptionPane.ERROR_MESSAGE);
+                Dialogs.error(this, "Invalid username or password.", "Login Failed");
             }
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "Database error: " + ex.getMessage());
         }
     }
 

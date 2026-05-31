@@ -2,14 +2,6 @@ package hrms.domain;
 
 import java.time.LocalDate;
 
-/**
- * Person.java  —  Abstract Base Class
- * package: hrms.domain
- *
- * Week 2: Inheritance
- * Holds personal data shared by all people in the system.
- * Employee extends this class.
- */
 public abstract class Person {
 
     protected Long      id;
@@ -23,7 +15,7 @@ public abstract class Person {
     private       String    bloodType;
     private       String    address;
 
-    // Protected constructor — only subclasses can call
+    // Protected kurucu — sadece alt siniflar cagirabilir
     protected Person(Long id, String firstName, String lastName,
                      String nationalId, String email, String phone,
                      String gender, LocalDate birthDate,
@@ -40,13 +32,13 @@ public abstract class Person {
         this.address    = address;
     }
 
-    // Abstract method — every subclass must implement
+    // Soyut metot — her alt sinif implemente etmelidir
     public abstract String getInfo();
 
-    // Utility
+    // Yardimci metot
     public String getFullName() { return firstName + " " + lastName; }
 
-    // Getters & Setters
+    // Getter ve Setter'lar
     public Long      getId()                    { return id; }
     public String    getFirstName()             { return firstName; }
     public void      setFirstName(String v)     { this.firstName = v; }
