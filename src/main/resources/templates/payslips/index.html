@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Bordro Yönetimi — HRMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+    <!-- Başlık -->
+    <div class="page-header d-flex justify-content-between align-items-center mb-4">
+        <h4><i class="bi bi-cash-stack me-2"></i>Bordro Yönetimi</h4>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-info text-dark fs-6">
+                <i class="bi bi-calendar-check me-1"></i>
+                Ödeme günü: Ayın <span th:text="${payday}"></span>'u
+            </span>
+            <a th:href="@{/payslips/create}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>Yeni Bordro
+            </a>
+        </div>
+    </div>
+
+    <!-- Flash mesajları -->
+    <div th:if="${successMsg}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${successMsg}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${errorMsg}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${errorMsg}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Çalışan filtresi -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+            <form method="get" th:action="@{/payslips}" class="d-flex gap-2 align-items-center flex-wrap">
+                <select name="employeeId" class="form-select form-select-sm" style="max-width:280px">
+                    <option value="">Tüm Çalışanlar</option>
+                    <option th:each="e : ${employees}"
+                            th:value="${e.id}"
+                            th:text="${e.firstName + ' ' + e.lastName}"
+                            th:selected="${e.id == selectedEmpId}"></option>
+                </select>
+                <button class="btn btn-outline-primary btn-sm" type="submit">
+                    <i class="bi bi-search me-1"></i>Filtrele
+                </button>
+                <a th:href="@{/payslips}" class="btn btn-outline-secondary btn-sm">Temizle</a>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bordro tablosu -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Bordrolar</span>
+            <span class="badge bg-secondary" th:text="${#lists.size(payslips)}"></span>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Çalışan</th>
+                        <th>Dönem</th>
+                        <th class="text-end">Temel Maaş</th>
+                        <th class="text-end">Prim</th>
+                        <th class="text-end">Kesinti</th>
+                        <th class="text-end">Net Maaş</th>
+                        <th>Ödeme Tarihi</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="p : ${payslips}">
+                        <td>
+                            <div class="fw-semibold"
+                                 th:text="${p.employee?.firstName + ' ' + p.employee?.lastName}"></div>
+                            <small class="text-muted" th:text="${p.employee?.department?.name}"></small>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border"
+                                  th:text="${p.payPeriodYear + ' / ' + (p.payPeriodMonth < 10 ? '0' + p.payPeriodMonth : '' + p.payPeriodMonth)}"></span>
+                        </td>
+                        <td class="text-end text-nowrap"
+                            th:text="${#numbers.formatDecimal(p.basicSalary, 0, 'COMMA', 0, 'POINT') + ' ₺'}"></td>
+                        <td class="text-end text-nowrap text-success">
+                            <span th:if="${p.bonusAmount != null and p.bonusAmount.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
+                                  th:text="${'+' + #numbers.formatDecimal(p.bonusAmount, 0, 'COMMA', 0, 'POINT') + ' ₺'}"></span>
+                            <span th:unless="${p.bonusAmount != null and p.bonusAmount.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
+                                  class="text-muted">—</span>
+                        </td>
+                        <td class="text-end text-nowrap text-danger"
+                            th:text="${'−' + #numbers.formatDecimal(p.deductionAmount, 0, 'COMMA', 0, 'POINT') + ' ₺'}"></td>
+                        <td class="text-end text-nowrap">
+                            <strong class="text-primary"
+                                    th:text="${p.netSalary != null ? #numbers.formatDecimal(p.netSalary, 0, 'COMMA', 0, 'POINT') + ' ₺' : '—'}"></strong>
+                        </td>
+                        <td class="text-muted small"
+                            th:text="${p.paymentDate != null ? #temporals.format(p.paymentDate,'dd.MM.yyyy') : '—'}"></td>
+                        <td>
+                            <a th:href="@{/payslips/{id}(id=${p.id})}"
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(payslips)}">
+                        <td colspan="8" class="text-center py-4 text-muted">Bordro bulunamadı.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

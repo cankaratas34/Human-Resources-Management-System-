@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Vardiyalarım — HRMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+    <div class="page-header mb-4">
+        <h4><i class="bi bi-calendar-person me-2"></i>Vardiyalarım</h4>
+    </div>
+
+    <!-- Bugünkü vardiya -->
+    <div th:if="${todayShift != null}" class="alert alert-info d-flex align-items-center gap-3 mb-4">
+        <i class="bi bi-brightness-high-fill fs-4"></i>
+        <div>
+            <div class="fw-semibold mb-1">
+                Bugünkü Vardiya —
+                <span th:text="${#temporals.format(#temporals.createToday(), 'dd.MM.yyyy')}"></span>
+            </div>
+            <div>
+                <strong th:text="${todayShift.shift?.name}"></strong>
+                <span class="ms-2 text-body-secondary">
+                    <span th:text="${#temporals.format(todayShift.shift?.startTime, 'HH:mm')}"></span>
+                    –
+                    <span th:text="${#temporals.format(todayShift.shift?.endTime, 'HH:mm')}"></span>
+                </span>
+                <span class="ms-2 badge bg-success">REMOTE</span>
+            </div>
+        </div>
+    </div>
+
+    <div th:unless="${todayShift != null}" class="alert alert-light border mb-4">
+        <i class="bi bi-calendar-x me-2 text-muted"></i>Bugün için atanmış bir vardiya yok.
+    </div>
+
+    <!-- Yaklaşan kendi vardiyaları -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-calendar-week me-2"></i>Yaklaşan Vardiyalarım</span>
+            <span class="badge bg-secondary" th:text="${#lists.size(myUpcoming)}"></span>
+        </div>
+        <div class="card-body p-0">
+            <table th:if="${not #lists.isEmpty(myUpcoming)}" class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tarih</th>
+                        <th>Gün</th>
+                        <th>Vardiya</th>
+                        <th>Saatler</th>
+                        <th>Model</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="sa : ${myUpcoming}">
+                        <td>
+                            <span class="badge bg-light text-dark border"
+                                  th:text="${#temporals.format(sa.shiftDate, 'dd.MM.yyyy')}"></span>
+                        </td>
+                        <td class="text-muted small"
+                            th:text="${#temporals.format(sa.shiftDate, 'EEEE')}"></td>
+                        <td><strong th:text="${sa.shift?.name}"></strong></td>
+                        <td class="text-muted">
+                            <span th:text="${#temporals.format(sa.shift?.startTime, 'HH:mm')}"></span>
+                            –
+                            <span th:text="${#temporals.format(sa.shift?.endTime, 'HH:mm')}"></span>
+                        </td>
+                        <td><span class="badge bg-success">REMOTE</span></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div th:if="${#lists.isEmpty(myUpcoming)}" class="text-center py-4 text-muted">
+                <i class="bi bi-calendar-check fs-2 d-block mb-2 opacity-50"></i>
+                Yaklaşan vardiya ataması bulunmuyor.
+            </div>
+        </div>
+    </div>
+
+    <!-- Ekip vardiyaları — sadece MANAGER rolü -->
+    <div th:if="${isManager}" class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-people me-2"></i>Ekibimin Vardiyaları</span>
+            <span class="badge bg-secondary" th:text="${#lists.size(teamShifts)}"></span>
+        </div>
+        <div class="card-body p-0">
+            <table th:if="${not #lists.isEmpty(teamShifts)}" class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tarih</th>
+                        <th>Gün</th>
+                        <th>Çalışan</th>
+                        <th>Vardiya</th>
+                        <th>Saatler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="sa : ${teamShifts}">
+                        <td>
+                            <span class="badge bg-light text-dark border"
+                                  th:text="${#temporals.format(sa.shiftDate, 'dd.MM.yyyy')}"></span>
+                        </td>
+                        <td class="text-muted small"
+                            th:text="${#temporals.format(sa.shiftDate, 'EEEE')}"></td>
+                        <td>
+                            <a th:href="@{/employees/{id}(id=${sa.employee?.id})}"
+                               th:text="${sa.employee?.firstName + ' ' + sa.employee?.lastName}"></a>
+                        </td>
+                        <td><strong th:text="${sa.shift?.name}"></strong></td>
+                        <td class="text-muted">
+                            <span th:text="${#temporals.format(sa.shift?.startTime, 'HH:mm')}"></span>
+                            –
+                            <span th:text="${#temporals.format(sa.shift?.endTime, 'HH:mm')}"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div th:if="${#lists.isEmpty(teamShifts)}" class="text-center py-4 text-muted">
+                Ekibinizde yaklaşan vardiya ataması bulunmuyor.
+            </div>
+        </div>
+    </div>
+
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

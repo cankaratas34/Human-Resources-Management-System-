@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Vardiya Yönetimi — HRMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+    <!-- Başlık -->
+    <div class="page-header d-flex justify-content-between align-items-center mb-4">
+        <h4><i class="bi bi-calendar3 me-2"></i>Vardiya Yönetimi</h4>
+        <a th:href="@{/shifts/create}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i>Yeni Vardiya Tanımı
+        </a>
+    </div>
+
+    <!-- Flash mesajları -->
+    <div th:if="${successMsg}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${successMsg}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat" title="Kapat"></button>
+    </div>
+    <div th:if="${errorMsg}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${errorMsg}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat" title="Kapat"></button>
+    </div>
+
+    <!-- Bugünkü atamalar -->
+    <div th:if="${not #lists.isEmpty(todayAssignments)}" class="card mb-4 shadow-sm">
+        <div class="card-header">
+            <i class="bi bi-brightness-high me-2"></i>Bugünkü Atamalar
+            <span class="badge bg-secondary ms-1" th:text="${#lists.size(todayAssignments)}"></span>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-sm mb-0">
+                <thead class="table-light">
+                    <tr><th>Çalışan</th><th>Departman</th><th>Vardiya</th><th>Saatler</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="sa : ${todayAssignments}">
+                        <td>
+                            <a th:href="@{/employees/{id}(id=${sa.employee?.id})}"
+                               th:text="${sa.employee?.firstName + ' ' + sa.employee?.lastName}"></a>
+                        </td>
+                        <td th:text="${sa.employee?.department?.name}"></td>
+                        <td><strong th:text="${sa.shift?.name}"></strong></td>
+                        <td class="text-muted">
+                            <span th:text="${#temporals.format(sa.shift?.startTime, 'HH:mm')}"></span>
+                            –
+                            <span th:text="${#temporals.format(sa.shift?.endTime, 'HH:mm')}"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Yaklaşan atamalar -->
+    <div th:if="${not #lists.isEmpty(upcomingAssignments)}" class="card mb-4 shadow-sm">
+        <div class="card-header">
+            <i class="bi bi-calendar-week me-2"></i>Yaklaşan Atamalar
+            <span class="badge bg-secondary ms-1" th:text="${#lists.size(upcomingAssignments)}"></span>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-sm mb-0">
+                <thead class="table-light">
+                    <tr><th>Tarih</th><th>Çalışan</th><th>Departman</th><th>Vardiya</th><th>Saatler</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="sa : ${upcomingAssignments}">
+                        <td>
+                            <span class="badge bg-light text-dark border"
+                                  th:text="${#temporals.format(sa.shiftDate, 'dd.MM.yyyy (EEE)')}"></span>
+                        </td>
+                        <td>
+                            <a th:href="@{/employees/{id}(id=${sa.employee?.id})}"
+                               th:text="${sa.employee?.firstName + ' ' + sa.employee?.lastName}"></a>
+                        </td>
+                        <td th:text="${sa.employee?.department?.name}"></td>
+                        <td><strong th:text="${sa.shift?.name}"></strong></td>
+                        <td class="text-muted">
+                            <span th:text="${#temporals.format(sa.shift?.startTime, 'HH:mm')}"></span>
+                            –
+                            <span th:text="${#temporals.format(sa.shift?.endTime, 'HH:mm')}"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(todayAssignments) and #lists.isEmpty(upcomingAssignments)}"
+         class="alert alert-light border mb-4">
+        <i class="bi bi-calendar-x me-2 text-muted"></i>Yaklaşan vardiya ataması bulunmuyor.
+    </div>
+
+    <!-- Filtre -->
+    <section class="card shadow-sm mb-4">
+        <div class="card-header">Filtre</div>
+        <div class="card-body">
+            <form th:action="@{/shifts}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="shiftKeyword">Vardiya Adı</label>
+                    <input class="form-control" id="shiftKeyword" name="keyword" type="text"
+                           placeholder="Vardiya adı ara..." th:value="${keyword}"/>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="shiftWorkType">Çalışma Tipi</label>
+                    <select class="form-select" id="shiftWorkType" name="workTypeFilter" title="Çalışma tipi">
+                        <option value=""       th:selected="${workTypeFilter == null || workTypeFilter.isBlank()}">Tümü</option>
+                        <option value="OFFICE" th:selected="${'OFFICE'.equalsIgnoreCase(workTypeFilter)}">Ofis</option>
+                        <option value="REMOTE" th:selected="${'REMOTE'.equalsIgnoreCase(workTypeFilter)}">Uzaktan</option>
+                        <option value="HYBRID" th:selected="${'HYBRID'.equalsIgnoreCase(workTypeFilter)}">Hibrit</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button class="btn btn-primary flex-grow-1" type="submit">
+                        <i class="bi bi-funnel me-1"></i>Filtrele
+                    </button>
+                    <a th:href="@{/shifts}" class="btn btn-outline-secondary">Temizle</a>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <!-- Tanımlı vardiyalar tablosu -->
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header">Tanımlı Vardiyalar</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0" id="shiftTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Vardiya Adı</th>
+                                <th>Başlangıç – Bitiş</th>
+                                <th>Süre</th>
+                                <th>Model</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="s : ${shifts}"
+                                th:attr="data-shift-id=${s.id},
+                                         data-start=${#temporals.format(s.startTime,'HH:mm')},
+                                         data-end=${#temporals.format(s.endTime,'HH:mm')}">
+                                <td><strong th:text="${s.name}"></strong></td>
+                                <td class="text-nowrap text-muted">
+                                    <i class="bi bi-clock me-1"></i>
+                                    <span th:text="${#temporals.format(s.startTime,'HH:mm')}"></span>
+                                    –
+                                    <span th:text="${#temporals.format(s.endTime,'HH:mm')}"></span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info text-dark" th:text="${s.durationLabel}"></span>
+                                </td>
+                                <td><span class="badge bg-success">REMOTE</span></td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(shifts)}">
+                                <td colspan="4" class="text-center py-3 text-muted">
+                                    Henüz vardiya tanımlanmamış.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vardiya Ata formu -->
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-header"><i class="bi bi-calendar-plus me-2"></i>Vardiya Ata</div>
+                <div class="card-body">
+                    <form th:action="@{/shifts/assign}" th:object="${assignForm}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Çalışan</label>
+                            <select th:field="*{employeeId}" class="form-select form-select-sm" title="Çalışan seçiniz">
+                                <option value="">-- Seçiniz --</option>
+                                <option th:each="e : ${employees}"
+                                        th:value="${e.id}"
+                                        th:text="${e.firstName + ' ' + e.lastName + ' (' + e.systemRole + ')'}"></option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Vardiya</label>
+                            <select th:field="*{shiftId}" id="shiftSelect" class="form-select form-select-sm" title="Vardiya seçiniz">
+                                <option value="">-- Seçiniz --</option>
+                                <option th:each="s : ${shifts}"
+                                        th:value="${s.id}"
+                                        th:text="${s.name + ' (' + #temporals.format(s.startTime,'HH:mm') + '–' + #temporals.format(s.endTime,'HH:mm') + ')'}">
+                                </option>
+                            </select>
+                            <div id="shiftDetail" class="form-text mt-1"></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">
+                                Tarih <span class="text-muted fw-normal">(yalnızca hafta sonları)</span>
+                            </label>
+                            <input th:field="*{shiftDate}"
+                                   type="date"
+                                   id="shiftDate"
+                                   title="Vardiya tarihi"
+                                   placeholder="gg.aa.yyyy"
+                                   class="form-control form-control-sm"/>
+                            <div id="weekendWarning" class="text-danger small mt-1 d-none">
+                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                Yalnızca Cumartesi veya Pazar seçilebilir.
+                            </div>
+                        </div>
+
+                        <button type="submit" id="assignBtn" class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-calendar-check me-1"></i>Ata
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Vardiya verilerini JS map'e aktar
+const shiftRows = {};
+document.querySelectorAll('#shiftTable tbody tr[data-shift-id]').forEach(row => {
+    shiftRows[row.dataset.shiftId] = { start: row.dataset.start, end: row.dataset.end };
+});
+
+// Seçilen vardiyayı detay alanında göster
+document.getElementById('shiftSelect')?.addEventListener('change', function () {
+    const detail = document.getElementById('shiftDetail');
+    const s = shiftRows[this.value];
+    if (!s) { detail.textContent = ''; return; }
+    detail.innerHTML =
+        `<i class="bi bi-clock me-1"></i><strong>${s.start}</strong> – <strong>${s.end}</strong>` +
+        `<span class="badge bg-success ms-2">REMOTE</span>`;
+});
+
+// Min tarihi bir sonraki Cumartesi'ye ayarla
+function nextWeekendDate() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    if (day !== 0 && day !== 6) {
+        const daysToSat = (6 - day + 7) % 7 || 7;
+        d.setDate(d.getDate() + daysToSat);
+    }
+    return d.toISOString().split('T')[0];
+}
+
+const shiftDateInput = document.getElementById('shiftDate');
+const weekendWarning = document.getElementById('weekendWarning');
+const assignBtn      = document.getElementById('assignBtn');
+
+if (shiftDateInput) {
+    shiftDateInput.min   = nextWeekendDate();
+    shiftDateInput.value = nextWeekendDate();
+}
+
+function validateDate() {
+    if (!shiftDateInput?.value) return;
+    const parts = shiftDateInput.value.split('-');
+    const d     = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+    const ok    = d.getDay() === 0 || d.getDay() === 6;
+    weekendWarning.classList.toggle('d-none', ok);
+    if (assignBtn) assignBtn.disabled = !ok;
+}
+
+shiftDateInput?.addEventListener('change', validateDate);
+validateDate();
+</script>
+</body>
+</html>

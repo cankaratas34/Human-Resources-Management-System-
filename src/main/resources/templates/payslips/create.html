@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Yeni Bordro — HRMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+    <div class="page-header d-flex justify-content-between align-items-center mb-4">
+        <h4><i class="bi bi-file-earmark-plus me-2"></i>Yeni Bordro Oluştur</h4>
+        <a th:href="@{/payslips}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Geri
+        </a>
+    </div>
+
+    <!-- Dönem + ödeme günü bilgisi -->
+    <div class="alert alert-info d-flex align-items-center gap-3 mb-4">
+        <i class="bi bi-calendar-event fs-4"></i>
+        <div>
+            <div class="fw-semibold">
+                Dönem: <span th:text="${currentPeriod}"></span>
+            </div>
+            <div class="small text-muted">
+                Tüm bordrolar otomatik olarak ayın
+                <strong th:text="${payday}"></strong>'una tarihlenecektir.
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${errorMsg}" class="alert alert-danger" th:text="${errorMsg}"></div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form th:action="@{/payslips/create}" th:object="${form}" method="post" id="payslipForm">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+                <div class="row g-3">
+
+                    <!-- Çalışan seçimi -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="empSelect">Çalışan *</label>
+                        <select th:field="*{employeeId}" id="empSelect"
+                                class="form-select"
+                                title="Çalışan seçin"
+                                th:classappend="${#fields.hasErrors('employeeId')} ? ' is-invalid'">
+                            <option value="">-- Çalışan Seçin --</option>
+                            <option th:each="e : ${employees}"
+                                    th:value="${e.id}"
+                                    th:text="${e.firstName + ' ' + e.lastName + ' — ' + (e.role?.title ?: '-')}">
+                            </option>
+                        </select>
+                        <div class="invalid-feedback" th:errors="*{employeeId}"></div>
+                        <div id="performanceInfo" class="form-text mt-1 d-none"></div>
+                    </div>
+
+                    <!-- Dönem: salt okunur -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="periodDisplay">Dönem</label>
+                        <input type="text" id="periodDisplay" class="form-control bg-light"
+                               title="Bordro dönemi"
+                               placeholder="Mevcut dönem"
+                               th:value="${currentPeriod}" readonly/>
+                        <div class="form-text">Yalnızca mevcut dönem için bordro oluşturulabilir.</div>
+                    </div>
+
+                    <!-- Temel maaş -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold" for="basicSalary">Temel Maaş (₺) *</label>
+                        <input th:field="*{basicSalary}"
+                               type="number" step="0.01" min="0.01" id="basicSalary"
+                               class="form-control"
+                               title="Temel maaş (₺)"
+                               placeholder="0.00"
+                               th:classappend="${#fields.hasErrors('basicSalary')} ? ' is-invalid'"
+                               oninput="calcNet()"/>
+                        <div id="salaryRangeHint" class="form-text text-info mt-1"></div>
+                        <div class="invalid-feedback" th:errors="*{basicSalary}"></div>
+                    </div>
+
+                    <!-- Prim -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold" for="bonusAmount">Prim (₺)</label>
+                        <input th:field="*{bonusAmount}"
+                               type="number" step="0.01" min="0" id="bonusAmount"
+                               class="form-control"
+                               title="Prim / İkramiye (₺)"
+                               placeholder="0.00"
+                               oninput="calcNet()"/>
+                        <div class="form-text">Performans skoruna göre otomatik önerilir.</div>
+                    </div>
+
+                    <!-- Kesinti -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold" for="deductionAmount">Kesinti (₺)</label>
+                        <input th:field="*{deductionAmount}"
+                               type="number" step="0.01" min="0" id="deductionAmount"
+                               class="form-control"
+                               title="Kesinti (₺)"
+                               placeholder="0.00"
+                               oninput="calcNet()"/>
+                        <div class="form-text">SGK (%14) + Gelir Vergisi (~%6) = %20 olarak önerilir.</div>
+                    </div>
+
+                    <!-- Canlı net maaş önizlemesi -->
+                    <div class="col-md-6">
+                        <div id="netDisplay" class="alert alert-secondary py-2 mb-0">
+                            Net Maaş: — ₺
+                        </div>
+                    </div>
+
+                    <!-- Ödeme tarihi: salt okunur -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="paymentDateDisplay">Ödeme Tarihi</label>
+                        <input type="text" id="paymentDateDisplay"
+                               class="form-control bg-light"
+                               title="Ödeme tarihi"
+                               placeholder="gg.aa.yyyy"
+                               readonly/>
+                        <div class="form-text">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Tüm çalışanlar ayın <strong th:text="${payday}"></strong>'unda ödenir.
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>Bordro Oluştur
+                    </button>
+                    <a th:href="@{/payslips}" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+const PAYDAY     = /*[[${payday}]]*/ 30;
+const CURR_YEAR  = /*[[${currentYear}]]*/ 2026;
+const CURR_MONTH = /*[[${currentMonth}]]*/ 1;
+
+let salaryMin = 0;
+let salaryMax = Infinity;
+
+// Ödeme tarihini ayın son gününe göre hesapla (Şubat koruması)
+(function () {
+    const lastDay   = new Date(CURR_YEAR, CURR_MONTH, 0).getDate();
+    const actualDay = Math.min(PAYDAY, lastDay);
+    const d = new Date(CURR_YEAR, CURR_MONTH - 1, actualDay);
+    document.getElementById('paymentDateDisplay').value =
+        d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+})();
+
+// Canlı net maaş hesaplama
+function calcNet() {
+    const basic  = parseFloat(document.getElementById('basicSalary').value)    || 0;
+    const bonus  = parseFloat(document.getElementById('bonusAmount').value)    || 0;
+    const ded    = parseFloat(document.getElementById('deductionAmount').value) || 0;
+    const effDed = Math.min(ded, bonus); // Kesinti prime sınırlanır
+    const net    = basic + bonus - effDed;
+
+    const el        = document.getElementById('netDisplay');
+    const basicEl   = document.getElementById('basicSalary');
+    const belowMin  = salaryMin > 0 && basic < salaryMin;
+    const aboveMax  = salaryMax < Infinity && basic > salaryMax;
+    const netNeg    = net < 0;
+    const dedCapped = ded > bonus;
+
+    let warn = '';
+    if (belowMin)      warn = ` ⚠ Min: ${fmt(salaryMin)} ₺`;
+    else if (aboveMax) warn = ` ⚠ Max: ${fmt(salaryMax)} ₺`;
+    else if (netNeg)   warn = ' ⚠ Net maaş negatif olamaz';
+
+    const info = (!warn && dedCapped)
+        ? ` ℹ Kesinti prime (${fmt(bonus)} ₺) sınırlandırıldı` : '';
+
+    el.textContent = 'Net Maaş: ' + fmt(net) + ' ₺' + (warn || info);
+    el.className = warn
+        ? 'alert alert-danger py-2 mb-0'
+        : (info ? 'alert alert-warning py-2 mb-0' : 'alert alert-success py-2 mb-0');
+    basicEl.classList.toggle('is-invalid', belowMin || aboveMax);
+}
+
+function fmt(n) {
+    return Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function updateRangeHint() {
+    const hint = document.getElementById('salaryRangeHint');
+    if (salaryMin > 0 || salaryMax < Infinity) {
+        const maxLabel = salaryMax < 9999998 ? fmt(salaryMax) + ' ₺' : '—';
+        hint.textContent = 'Geçerli aralık: ' + fmt(salaryMin) + ' ₺ – ' + maxLabel;
+    } else {
+        hint.textContent = '';
+    }
+}
+
+// Çalışan seçilince AJAX öneri
+document.getElementById('empSelect')?.addEventListener('change', function () {
+    const empId  = this.value;
+    const perfEl = document.getElementById('performanceInfo');
+    if (!empId) {
+        salaryMin = 0; salaryMax = Infinity;
+        perfEl.classList.add('d-none');
+        updateRangeHint(); calcNet();
+        return;
+    }
+
+    fetch('/payslips/suggestion?employeeId=' + empId)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (!data) return;
+            salaryMin = data.minSalary || 0;
+            salaryMax = data.maxSalary || Infinity;
+
+            // Her zaman önerilen değerleri doldur (0 olsa bile göster)
+            document.getElementById('basicSalary').value     = data.salary || '';
+            document.getElementById('bonusAmount').value     = data.bonus  || 0;
+            document.getElementById('deductionAmount').value = data.deduction || 0;
+
+            if (data.lastScore > 0) {
+                const pct = Math.round(data.lastScore / 10 * 100);
+                perfEl.innerHTML =
+                    `<i class="bi bi-star-fill text-warning me-1"></i>` +
+                    `Son performans: <strong>${data.lastScore}/10</strong> → ` +
+                    `Bonus çarpanı: <strong>%${pct}</strong>`;
+            } else {
+                perfEl.innerHTML =
+                    `<i class="bi bi-star text-muted me-1"></i>` +
+                    `Performans skoru yok → Varsayılan çarpan: <strong>%70</strong>`;
+            }
+            perfEl.classList.remove('d-none');
+            updateRangeHint();
+            calcNet();
+        });
+});
+
+// POST-back sonrası seçili çalışan varsa öneriyi yenile
+const empEl = document.getElementById('empSelect');
+if (empEl?.value) empEl.dispatchEvent(new Event('change'));
+else calcNet();
+</script>
+</body>
+</html>

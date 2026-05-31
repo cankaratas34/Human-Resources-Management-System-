@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<title>Departmanlar — HRMS</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+	<link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+	<div th:if="${infoMessage}" th:class="${alertSuccess} ? 'alert alert-success' : 'alert alert-warning'"
+		 th:text="${infoMessage}"></div>
+
+	<div class="page-header">
+		<h4><i class="bi bi-building"></i> Departmanlar</h4>
+		<button th:unless="${currentUserRole == 'HR_MANAGER' or currentUserRole == 'MANAGER' or currentUserRole == 'EMPLOYEE' or currentUserRole == 'INTERN'}"
+				type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#departmentModal">
+			<i class="bi bi-plus-lg me-1"></i> Yeni Departman Ekle
+		</button>
+	</div>
+
+	<section class="card shadow-sm mb-4">
+		<div class="card-header">Filtre</div>
+		<div class="card-body">
+			<form class="row g-2 align-items-end" th:action="@{/departments}" method="get">
+				<input type="hidden" name="size" th:value="${pageSize}"/>
+				<div class="col-md-6">
+					<label class="form-label" for="keyword">Anahtar kelime (kod / ad)</label>
+					<input class="form-control" id="keyword" name="keyword" type="text" th:value="${keyword}"/>
+				</div>
+				<div class="col-md-3">
+					<button class="btn btn-primary w-100" type="submit">Ara</button>
+				</div>
+				<div class="col-md-3">
+					<a class="btn btn-outline-secondary w-100" th:href="@{/departments(size=${pageSize})}">Temizle</a>
+				</div>
+			</form>
+		</div>
+	</section>
+
+	<!-- Card grid -->
+	<div class="d-flex justify-content-between align-items-center mb-3">
+		<span class="text-secondary small" th:if="${response.pagination != null}"
+			  th:text="'Toplam ' + ${response.pagination.totalElements} + ' departman'"></span>
+	</div>
+
+	<div class="row g-3" th:if="${response.list != null && !response.list.isEmpty()}">
+		<div class="col-sm-6 col-md-4 col-lg-3"
+			 th:each="row : ${response.list}"
+			 th:unless="${!row.active and !isHrPrivileged}">
+			<div th:class="${row.active} ? 'card h-100 shadow-sm dept-card' : 'card h-100 shadow-sm dept-card opacity-50'">
+				<div class="card-body">
+					<div class="d-flex justify-content-between align-items-start mb-2">
+						<div class="dept-code-badge" th:text="${row.code}">IT</div>
+						<span th:if="${!row.active}" class="badge text-bg-secondary">Pasif</span>
+					</div>
+					<h6 class="card-title mb-0 fw-semibold" th:text="${row.name}">Bilgi İşlem</h6>
+				</div>
+				<div class="card-footer bg-transparent d-flex gap-2">
+					<a class="btn btn-sm btn-outline-success flex-fill"
+					   th:href="@{/departments/{id}(id=${row.id})}">
+						<i class="bi bi-eye me-1"></i>Görüntüle
+					</a>
+					<a th:unless="${currentUserRole == 'HR_MANAGER' or currentUserRole == 'MANAGER' or currentUserRole == 'EMPLOYEE' or currentUserRole == 'INTERN'}"
+					   class="btn btn-sm btn-outline-primary flex-fill"
+					   th:href="@{/departments(page=${response.pagination != null ? response.pagination.page : 0}, size=${pageSize}, keyword=${keyword}, editId=${row.id})}">
+						<i class="bi bi-pencil me-1"></i>Düzenle
+					</a>
+					<form th:unless="${currentUserRole == 'HR_MANAGER' or currentUserRole == 'MANAGER' or currentUserRole == 'EMPLOYEE' or currentUserRole == 'INTERN'}"
+						  th:action="@{/departments/toggle/{id}(id=${row.id})}" method="post"
+						  th:attr="data-active=${row.active},data-name=${row.name}"
+						  class="dept-toggle-form">
+						<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+						<button th:class="${row.active} ? 'btn btn-sm btn-outline-danger' : 'btn btn-sm btn-outline-success'"
+								title="Aktif/Pasif Değiştir"
+								th:title="${row.active} ? 'Pasifleştir' : 'Aktifleştir'"
+								aria-label="Aktif/Pasif Değiştir"
+								th:aria-label="${row.active} ? 'Pasifleştir' : 'Aktifleştir'"
+								type="submit">
+							<i th:class="${row.active} ? 'bi bi-pause-circle' : 'bi bi-play-circle'"></i>
+						</button>
+					</form>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div th:if="${response.list == null || response.list.isEmpty()}"
+		 class="text-center text-secondary py-5">
+		<i class="bi bi-building fs-1 d-block mb-2 opacity-25"></i>
+		Kayıt yok.
+	</div>
+
+	<!-- Pagination -->
+	<div class="d-flex justify-content-between align-items-center mt-4"
+		 th:if="${response.pagination != null && response.pagination.totalPages > 1}">
+		<a class="btn btn-sm btn-outline-secondary"
+		   th:classappend="${response.pagination.page == 0} ? ' disabled'"
+		   th:href="@{/departments(page=${response.pagination.page - 1}, size=${pageSize}, keyword=${keyword})}">Önceki</a>
+		<span th:text="'Sayfa ' + (${response.pagination.page} + 1) + ' / ' + ${response.pagination.totalPages}"></span>
+		<a class="btn btn-sm btn-outline-secondary"
+		   th:classappend="${response.pagination.page + 1 >= response.pagination.totalPages} ? ' disabled'"
+		   th:href="@{/departments(page=${response.pagination.page + 1}, size=${pageSize}, keyword=${keyword})}">Sonraki</a>
+	</div>
+</main>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="departmentModal" tabindex="-1"
+	 th:attr="data-auto-show=${departmentForm.id != null}">
+	<div class="modal-dialog">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">
+					<i class="bi bi-building me-2"></i>
+					<span th:text="${departmentForm.id != null} ? 'Departman Güncelle' : 'Yeni Departman Ekle'"></span>
+				</h5>
+				<a class="btn-close" th:href="@{/departments(size=${pageSize}, keyword=${keyword})}" aria-label="Kapat"></a>
+			</div>
+			<form th:action="@{/departments/save}" th:object="${departmentForm}" method="post">
+				<div class="modal-body">
+					<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+					<input type="hidden" th:field="*{id}"/>
+					<input type="hidden" name="page" th:value="${response.pagination != null ? response.pagination.page : 0}"/>
+					<input type="hidden" name="size" th:value="${pageSize}"/>
+					<input type="hidden" name="keyword" th:value="${keyword}"/>
+					<div class="mb-3">
+						<label class="form-label" for="code">Kod <span class="text-danger">*</span></label>
+						<input class="form-control" id="code" th:field="*{code}" required placeholder="Örn: IT, HR, FIN"/>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="name">Ad <span class="text-danger">*</span></label>
+						<input class="form-control" id="name" th:field="*{name}" required placeholder="Örn: Bilgi İşlem"/>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<a class="btn btn-secondary" th:href="@{/departments(size=${pageSize}, keyword=${keyword})}">İptal</a>
+					<button class="btn btn-success" type="submit">
+						<i class="bi bi-check-lg me-1"></i> Kaydet
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+	document.addEventListener('DOMContentLoaded', function () {
+		var el = document.getElementById('departmentModal');
+		if (el && el.dataset.autoShow === 'true') {
+			new bootstrap.Modal(el).show();
+		}
+
+		document.querySelectorAll('.dept-toggle-form').forEach(function (form) {
+			form.addEventListener('submit', function (e) {
+				var isActive = form.dataset.active === 'true';
+				var name     = form.dataset.name || 'bu departman';
+				if (isActive) {
+					if (!confirm('"' + name + '" departmanını pasifleştirmek istediğinizden emin misiniz?')) {
+						e.preventDefault();
+					}
+				}
+			});
+		});
+	});
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "properties": [
+    {
+      "name": "app.init.reset-passwords",
+      "type": "java.lang.Boolean",
+      "description": "Uygulama baslarken tum kullanici sifrelerini varsayilan degerle sifirlar."
+    },
+    {
+      "name": "app.init.bulk-payslips",
+      "type": "java.lang.Boolean",
+      "description": "Uygulama baslarken toplu maas bordrosu olusturur."
+    },
+    {
+      "name": "app.init.cleanup-admin-payslips",
+      "type": "java.lang.Boolean",
+      "description": "Uygulama baslarken admin kullanicisina ait bordrolari temizler."
+    }
+  ]
+}

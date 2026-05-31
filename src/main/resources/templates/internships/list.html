@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Stajlar — HRMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+    <div th:if="${infoMessage}" th:class="${alertSuccess} ? 'alert alert-success' : 'alert alert-warning'"
+         th:text="${infoMessage}"></div>
+
+    <div class="page-header">
+        <h4><i class="bi bi-mortarboard"></i> Stajım</h4>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  STAJYER GÖRÜNÜMÜ: Progress bar + özet kart                        -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <th:block th:if="${isIntern}">
+
+        <!-- Staj kaydı yoksa bilgi mesajı -->
+        <div th:if="${myInternship == null}" class="alert alert-info">
+            Henüz bir staj kaydınız bulunmuyor. Lütfen İK ile iletişime geçin.
+        </div>
+
+        <!-- Staj kaydı varsa dashboard -->
+        <th:block th:if="${myInternship != null}">
+
+            <!-- Özet Kart -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="card shadow-sm h-100 border-0 intern-card-remaining">
+                        <div class="card-body text-center">
+                            <div class="fs-1 fw-bold text-success" th:text="${remainingDays}">0</div>
+                            <div class="text-secondary small">Kalan Gün</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card shadow-sm h-100 border-0 intern-card-elapsed">
+                        <div class="card-body text-center">
+                            <div class="fs-1 fw-bold text-primary" th:text="${elapsedDays}">0</div>
+                            <div class="text-secondary small">Geçen Gün</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card shadow-sm h-100 border-0 intern-card-total">
+                        <div class="card-body text-center">
+                            <div class="fs-1 fw-bold text-secondary" th:text="${totalDays}">0</div>
+                            <div class="text-secondary small">Toplam Gün</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detay Kart -->
+            <section class="card shadow-sm mb-4">
+                <div class="card-header">Staj Bilgileri</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="text-secondary small mb-1">Üniversite</div>
+                            <div class="fw-semibold" th:text="${myInternship.universityName}">—</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-secondary small mb-1">Başlangıç Tarihi</div>
+                            <div class="fw-semibold" th:text="${myInternship.startDate}">—</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-secondary small mb-1">Bitiş Tarihi</div>
+                            <div class="fw-semibold" th:text="${myInternship.endDate}">—</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-secondary small mb-1">Durum</div>
+                            <span class="badge"
+                                  th:classappend="${myInternship.status == 'active'} ? 'bg-success' : 'bg-secondary'"
+                                  th:text="${myInternship.status == 'active'} ? 'Aktif' : 'Tamamlandı'">—</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- İlerleme Çubuğu -->
+            <section class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-bar-chart-steps me-1"></i> Staj İlerlemesi</span>
+                    <span class="badge text-bg-primary" th:text="${progressPct + '%'}">0%</span>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-1">
+                        <small class="text-secondary" th:text="${myInternship.startDate}">Başlangıç</small>
+                        <small class="text-secondary fw-semibold"
+                               th:text="${progressPct + '% tamamlandı'}">0%</small>
+                        <small class="text-secondary" th:text="${myInternship.endDate}">Bitiş</small>
+                    </div>
+                    <div class="progress intern-progress-bar">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated"
+                             role="progressbar"
+                             title="Staj ilerlemesi"
+                             th:style="'width: ' + ${progressPct} + '%'"
+                             th:attr="aria-valuenow=${progressPct}"
+                             th:title="'Staj ilerlemesi: ' + ${progressPct} + '%'"
+                             aria-valuemin="0" aria-valuemax="100"
+                             th:text="${progressPct + '%'}">
+                        </div>
+                    </div>
+                    <div class="mt-2 d-flex justify-content-between">
+                        <span class="text-primary small">
+                            <i class="bi bi-check-circle-fill me-1"></i>
+                            <span th:text="${elapsedDays + ' gün geçti'}">0 gün geçti</span>
+                        </span>
+                        <span th:class="${remainingDays == 0} ? 'text-secondary small' : 'text-success small'">
+                            <i class="bi bi-hourglass-split me-1"></i>
+                            <span th:text="${remainingDays == 0} ? 'Staj tamamlandı!' : (remainingDays + ' gün kaldı')">
+                                0 gün kaldı
+                            </span>
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+        </th:block>
+    </th:block>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  HR_ADMIN GÖRÜNÜMÜ: Kart grid + detay modal                        -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <th:block th:unless="${isIntern}">
+
+        <!-- Filtre -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header">Filtre</div>
+            <div class="card-body">
+                <form class="row g-2 align-items-end" th:action="@{/internships}" method="get">
+                    <input type="hidden" name="size" th:value="${pageSize}"/>
+                    <div class="col-md-4">
+                        <label class="form-label" for="keyword">İsim / Üniversite</label>
+                        <input class="form-control" id="keyword" name="keyword" type="text" th:value="${keyword}"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="status">Durum</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="ALL"       th:selected="${status == 'ALL'}">Tümü</option>
+                            <option value="active"    th:selected="${status == 'active'}">Aktif</option>
+                            <option value="completed" th:selected="${status == 'completed'}">Tamamlandı</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100" type="submit">Ara</button>
+                    </div>
+                    <div class="col-md-3">
+                        <a class="btn btn-outline-secondary w-100" th:href="@{/internships(size=${pageSize})}">Temizle</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Kart sayısı -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="text-secondary small" th:if="${response.pagination != null}"
+                  th:text="'Toplam ' + ${response.pagination.totalElements} + ' stajyer'"></span>
+        </div>
+
+        <!-- Kart Grid -->
+        <div class="row g-3 mb-4" th:if="${response.list != null and !response.list.isEmpty()}">
+            <div class="col-sm-6 col-lg-4" th:each="row : ${response.list}">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="card-title mb-0 fw-semibold" th:text="${row.employeeName}">Ad Soyad</h6>
+                            <span class="badge"
+                                  th:classappend="${row.status == 'active'} ? 'bg-success' : 'bg-secondary'"
+                                  th:text="${row.status == 'active'} ? 'Aktif' : 'Tamamlandı'">—</span>
+                        </div>
+                        <p class="text-secondary small mb-1">
+                            <i class="bi bi-building me-1"></i>
+                            <span th:text="${row.universityName}">Üniversite</span>
+                        </p>
+                        <p class="text-secondary small mb-0">
+                            <i class="bi bi-calendar-range me-1"></i>
+                            <span th:text="${row.startDate + ' → ' + row.endDate}">—</span>
+                        </p>
+                    </div>
+                    <div class="card-footer bg-transparent">
+                        <a class="btn btn-sm btn-outline-primary w-100"
+                           th:href="@{/internships/{id}(id=${row.id})}">
+                            <i class="bi bi-info-circle me-1"></i> Detay
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${response.list == null or response.list.isEmpty()}"
+             class="text-center text-secondary py-5">
+            <i class="bi bi-mortarboard fs-1 d-block mb-2 opacity-25"></i>
+            Kayıt yok.
+        </div>
+
+        <!-- Sayfalama -->
+        <div class="d-flex justify-content-between align-items-center mt-2"
+             th:if="${response.pagination != null and response.pagination.totalPages > 1}">
+            <a class="btn btn-sm btn-outline-secondary"
+               th:classappend="${response.pagination.page == 0} ? ' disabled'"
+               th:href="@{/internships(page=${response.pagination.page - 1}, size=${pageSize}, keyword=${keyword}, status=${status})}">Önceki</a>
+            <span th:text="'Sayfa ' + (${response.pagination.page} + 1) + ' / ' + ${response.pagination.totalPages}"></span>
+            <a class="btn btn-sm btn-outline-secondary"
+               th:classappend="${response.pagination.page + 1 >= response.pagination.totalPages} ? ' disabled'"
+               th:href="@{/internships(page=${response.pagination.page + 1}, size=${pageSize}, keyword=${keyword}, status=${status})}">Sonraki</a>
+        </div>
+
+    </th:block>
+
+
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

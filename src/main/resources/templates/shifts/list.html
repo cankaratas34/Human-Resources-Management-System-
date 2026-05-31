@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<title>Vardiyalar — HRMS</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+	<link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+	<div th:if="${infoMessage}"
+		 th:class="${alertSuccess} ? 'alert alert-success' : 'alert alert-warning'"
+		 th:text="${infoMessage}"></div>
+
+	<div class="page-header">
+		<h4><i class="bi bi-calendar3"></i> Vardiyalar</h4>
+		<button th:unless="${currentUserRole == 'HR_MANAGER' or currentUserRole == 'MANAGER'}"
+				type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#shiftModal"
+				id="newShiftBtn">
+			<i class="bi bi-plus-lg me-1"></i> Yeni Vardiya Ekle
+		</button>
+	</div>
+
+	<div class="row g-4">
+		<div class="col-lg-6">
+			<section class="card shadow-sm">
+				<div class="card-header">Vardiya Tanımları</div>
+				<div class="table-responsive">
+					<table class="table table-hover mb-0">
+						<thead class="table-light">
+						<tr>
+							<th>Ad</th>
+							<th>Başlangıç</th>
+							<th>Bitiş</th>
+							<th>Mola (dk)</th>
+							<th>Çalışma Tipi</th>
+							<th>Durum</th>
+							<th th:unless="${isHrManager or currentUserRole == 'MANAGER' or currentUserRole == 'EMPLOYEE'}" class="text-end">İşlem</th>
+						</tr>
+						</thead>
+						<tbody>
+						<tr th:each="s : ${shifts}">
+							<td th:text="${s.name}">Ad</td>
+							<td th:text="${s.startTime != null ? s.startTime : '-'}">—</td>
+							<td th:text="${s.endTime != null ? s.endTime : '-'}">—</td>
+							<td th:text="${s.breakMinutes != null ? s.breakMinutes : '-'}">60</td>
+							<td th:text="${s.workType != null ? s.workType : '-'}">—</td>
+							<td>
+								<span th:class="${s.active} ? 'badge text-bg-success' : 'badge text-bg-secondary'"
+									  th:text="${s.active} ? 'Aktif' : 'Pasif'"></span>
+							</td>
+							<td th:unless="${isHrManager or currentUserRole == 'MANAGER' or currentUserRole == 'EMPLOYEE'}" class="text-end">
+								<button
+										class="btn btn-sm btn-outline-primary shift-edit-btn"
+										type="button"
+										title="Düzenle" aria-label="Düzenle"
+										th:data-id="${s.id}"
+										th:data-name="${s.name}"
+										th:data-start="${s.startTime != null ? s.startTime : ''}"
+										th:data-end="${s.endTime != null ? s.endTime : ''}"
+										th:data-break="${s.breakMinutes != null ? s.breakMinutes : 60}"
+										th:data-grace="${s.graceMinutes != null ? s.graceMinutes : 15}"
+										th:data-worktype="${s.workType != null ? s.workType : 'ONSITE'}"
+										data-bs-toggle="modal" data-bs-target="#shiftModal">
+									<i class="bi bi-pencil"></i>
+								</button>
+							</td>
+						</tr>
+						<tr th:if="${shifts == null || shifts.isEmpty()}">
+							<td colspan="7" class="text-center text-secondary">Kayıt yok.</td>
+						</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+
+		<div class="col-lg-6">
+			<!-- Vardiya Ata: EMPLOYEE göremez -->
+			<section class="card shadow-sm mb-4" th:unless="${currentUserRole == 'EMPLOYEE'}">
+				<div class="card-header">Vardiya Ata</div>
+				<div class="card-body">
+					<form th:action="@{/shifts/assign}" method="post">
+						<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+						<div class="row g-3">
+							<div class="col-12">
+								<label class="form-label" for="assignEmpId">Çalışan <span class="text-danger">*</span></label>
+								<select class="form-select" id="assignEmpId" name="employeeId" required>
+									<option value="" disabled selected>Çalışan seçiniz…</option>
+									<option th:each="e : ${employees}"
+											th:value="${e.id}"
+											th:text="${e.firstName + ' ' + e.lastName + ' (' + (e.systemRole != null ? e.systemRole : '') + ')'}"></option>
+								</select>
+								<div class="form-text">Stajyer ve Sistem Yöneticisi hariç tüm aktif çalışanlar listelenmektedir.</div>
+							</div>
+							<div class="col-md-6">
+								<label class="form-label" for="assignShiftId">Vardiya <span class="text-danger">*</span></label>
+								<select class="form-select" id="assignShiftId" name="shiftId" required>
+									<option value="" disabled selected>Vardiya seçiniz…</option>
+									<option th:each="s : ${shifts}" th:value="${s.id}"
+											th:text="${s.name + (s.startTime != null and s.endTime != null ? ' (' + s.startTime + ' – ' + s.endTime + ')' : '')}"></option>
+								</select>
+							</div>
+							<div class="col-md-6">
+								<label class="form-label" for="effectiveFrom">Başlangıç Tarihi <span class="text-danger">*</span></label>
+								<input class="form-control" id="effectiveFrom" name="effectiveFrom" type="date" required/>
+								<div id="weekendError" class="text-danger small d-none-initial">
+									Vardiya ataması yalnızca Cumartesi veya Pazar günü yapılabilir.
+								</div>
+							</div>
+						</div>
+						<div class="mt-3">
+							<button class="btn btn-success" type="submit">
+								<i class="bi bi-check-lg me-1"></i> Vardiyayı Ata
+							</button>
+						</div>
+					</form>
+				</div>
+			</section>
+
+			<!-- Çalışan bazlı mevcut atamaları görüntüle -->
+			<section class="card shadow-sm mb-4">
+				<div class="card-header">Atamaları Görüntüle</div>
+				<div class="card-body">
+					<form th:action="@{/shifts}" method="get" class="row g-2 align-items-end">
+						<div class="col-9">
+							<select class="form-select" name="employeeId" title="Çalışan seçin">
+								<option value="" th:selected="${selectedEmployeeId == null}">Seçiniz…</option>
+								<option th:each="e : ${viewEmployees != null ? viewEmployees : employees}"
+										th:value="${e.id}"
+										th:text="${e.firstName + ' ' + e.lastName}"
+										th:selected="${selectedEmployeeId != null && selectedEmployeeId == e.id}"></option>
+							</select>
+						</div>
+						<div class="col-3">
+							<button class="btn btn-outline-primary w-100" type="submit">Göster</button>
+						</div>
+					</form>
+				</div>
+			</section>
+
+			<section class="card shadow-sm" th:if="${assignments != null}">
+				<div class="card-header">Vardiya Atamaları</div>
+				<div class="table-responsive">
+					<table class="table table-hover mb-0">
+						<thead class="table-light">
+						<tr>
+							<th>Vardiya</th>
+							<th>Başlangıç</th>
+							<th>Bitiş</th>
+							<th class="text-end">Kaldır</th>
+						</tr>
+						</thead>
+						<tbody>
+						<tr th:each="a : ${assignments}">
+							<td th:text="${a.shift != null ? a.shift.name : '-'}">Vardiya</td>
+							<td th:text="${a.effectiveFrom}">—</td>
+							<td th:text="${a.effectiveTo != null ? a.effectiveTo : 'Devam ediyor'}">—</td>
+							<td class="text-end">
+								<form th:action="@{/shifts/unassign/{id}(id=${a.id})}" method="post" class="d-inline">
+									<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+									<input type="hidden" name="employeeId" th:value="${selectedEmployeeId}"/>
+									<button class="btn btn-sm btn-outline-danger" type="submit">Kaldır</button>
+								</form>
+							</td>
+						</tr>
+						<tr th:if="${assignments.isEmpty()}">
+							<td colspan="4" class="text-center text-secondary">Atama yok.</td>
+						</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</div>
+</main>
+</div>
+
+<!-- Vardiya Ekle / Düzenle Modal -->
+<div class="modal fade" id="shiftModal" tabindex="-1">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="shiftModalTitle">
+					<i class="bi bi-calendar3 me-2"></i> Yeni Vardiya Ekle
+				</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+			</div>
+			<form th:action="@{/shifts/save}" method="post">
+				<div class="modal-body">
+					<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+					<input type="hidden" id="shiftId" name="id" value=""/>
+					<div class="row g-3">
+						<div class="col-12">
+							<label class="form-label" for="shiftName">Vardiya Adı <span class="text-danger">*</span></label>
+							<input class="form-control" id="shiftName" name="name" required placeholder="Örn: Sabah Vardiyası"/>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label" for="startTime">Başlangıç Saati <span class="text-danger">*</span></label>
+							<input class="form-control" id="startTime" name="startTime" type="time" required/>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label" for="endTime">Bitiş Saati <span class="text-danger">*</span></label>
+							<input class="form-control" id="endTime" name="endTime" type="time" required/>
+						</div>
+						<div class="col-md-4">
+							<label class="form-label" for="breakMinutes">Mola (dk)</label>
+							<input class="form-control" id="breakMinutes" name="breakMinutes" type="number" min="0" value="60"/>
+						</div>
+						<div class="col-md-4">
+							<label class="form-label" for="graceMinutes">Tolerans (dk)</label>
+							<input class="form-control" id="graceMinutes" name="graceMinutes" type="number" min="0" value="15"/>
+						</div>
+						<div class="col-md-4">
+							<label class="form-label" for="workType">Çalışma Tipi</label>
+							<select class="form-select" id="workType" name="workType">
+								<option value="REMOTE" selected>Uzaktan</option>
+							</select>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+					<button class="btn btn-success" type="submit">
+						<i class="bi bi-check-lg me-1"></i> Kaydet
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+	document.addEventListener('DOMContentLoaded', function () {
+		var modal     = document.getElementById('shiftModal');
+		var titleEl   = document.getElementById('shiftModalTitle');
+		var idField   = document.getElementById('shiftId');
+		var nameField = document.getElementById('shiftName');
+		var startField = document.getElementById('startTime');
+		var endField   = document.getElementById('endTime');
+		var breakField = document.getElementById('breakMinutes');
+		var graceField = document.getElementById('graceMinutes');
+		var workField  = document.getElementById('workType');
+
+		// "Yeni Vardiya Ekle" butonu: formu temizle
+		document.getElementById('newShiftBtn').addEventListener('click', function () {
+			titleEl.innerHTML  = '<i class="bi bi-calendar3 me-2"></i> Yeni Vardiya Ekle';
+			idField.value      = '';
+			nameField.value    = '';
+			startField.value   = '';
+			endField.value     = '';
+			breakField.value   = '60';
+			graceField.value   = '15';
+			workField.value    = 'ONSITE';
+		});
+
+		// "Düzenle" butonları: formu mevcut verilerle doldur
+		document.querySelectorAll('.shift-edit-btn').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				titleEl.innerHTML  = '<i class="bi bi-calendar3 me-2"></i> Vardiyayı Düzenle';
+				idField.value      = btn.dataset.id    || '';
+				nameField.value    = btn.dataset.name  || '';
+				startField.value   = btn.dataset.start || '';
+				endField.value     = btn.dataset.end   || '';
+				breakField.value   = btn.dataset.break || '60';
+				graceField.value   = btn.dataset.grace || '15';
+				workField.value    = btn.dataset.worktype || 'ONSITE';
+			});
+		});
+	});
+</script>
+<script>
+	// ── Vardiya Ataması: sadece Cumartesi / Pazar ──────────────────────────
+	(function () {
+		var dateInput   = document.getElementById('effectiveFrom');
+		var errDiv      = document.getElementById('weekendError');
+		var assignForm  = dateInput ? dateInput.closest('form') : null;
+
+		function isWeekend(dateStr) {
+			if (!dateStr) return false;
+			var parts = dateStr.split('-');
+			var d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+			return d.getDay() === 0 || d.getDay() === 6; // 0=Pazar, 6=Cumartesi
+		}
+
+		function validateDate() {
+			if (!dateInput || !dateInput.value) return true;
+			if (!isWeekend(dateInput.value)) {
+				errDiv.style.display = 'block';
+				dateInput.classList.add('is-invalid');
+				return false;
+			}
+			errDiv.style.display = 'none';
+			dateInput.classList.remove('is-invalid');
+			return true;
+		}
+
+		if (dateInput) {
+			dateInput.addEventListener('change', validateDate);
+		}
+
+		if (assignForm) {
+			assignForm.addEventListener('submit', function (e) {
+				if (!validateDate()) {
+					e.preventDefault();
+					alert('Vardiya ataması yalnızca Cumartesi veya Pazar günü yapılabilir. Lütfen geçerli bir tarih seçin.');
+				}
+			});
+		}
+	})();
+</script>
+</body>
+</html>

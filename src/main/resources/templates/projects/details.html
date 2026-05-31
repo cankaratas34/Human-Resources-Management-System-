@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<meta name="_csrf" th:content="${_csrf.token}"/>
+	<meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+	<title th:text="${project.name} + ' — HRMS'">Proje Detayı — HRMS</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+	<link th:href="@{/css/styles.css}" rel="stylesheet"/>
+	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+	<style>
+		.todo-item { transition: background 0.15s; }
+		.todo-item:hover { background: #f8f9fa; }
+		.todo-item.todo-completed { opacity: 0.65; }
+		.todo-item.todo-failed   { opacity: 0.65; }
+		.chart-center-label {
+			position: absolute; top: 50%; left: 50%;
+			transform: translate(-50%, -50%);
+			text-align: center; pointer-events: none;
+		}
+	</style>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+	<!-- Başlık -->
+	<div class="page-header d-flex justify-content-between align-items-center mb-4">
+		<h4>
+			<i class="bi bi-kanban"></i>
+			<span th:text="${project.name}"></span>
+		</h4>
+		<div class="d-flex gap-2 flex-wrap">
+
+			<!-- İptal edilmiş proje: sadece badge göster, dropdown yok -->
+			<span th:if="${currentUserRole == 'HR_ADMIN' and projectStatusLower == 'cancelled'}"
+			      class="badge bg-danger fs-6">İptal Edildi — Değiştirilemez</span>
+
+			<!-- Durum dropdown — sadece HR_ADMIN; iptal edilmiş projede durum değiştirilemez -->
+			<div th:if="${currentUserRole == 'HR_ADMIN' and projectStatusLower != 'cancelled'}" class="dropdown">
+				<button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" type="button">
+					Durum:
+					<span th:text="${projectStatusLower == 'active' or projectStatusLower == 'in_progress'} ? 'Aktif' :
+					               (${projectStatusLower == 'completed'} ? 'Tamamlandı' :
+					               (${projectStatusLower == 'cancelled'} ? 'İptal' : 'Beklemede'))"></span>
+				</button>
+				<ul class="dropdown-menu">
+					<li th:each="s : ${ {'active','pending','completed','cancelled'} }"
+					    th:unless="${s == 'pending' and (projectStatusLower == 'active' or projectStatusLower == 'in_progress' or projectStatusLower == 'completed')}">
+						<th:block th:if="${endDatePast and (s == 'active' or s == 'pending')}">
+							<button type="button" class="dropdown-item"
+							        th:classappend="${projectStatusLower == s} ? 'active'"
+							        th:attr="onclick='openReactivateModal(\'' + ${s} + '\')'"
+							        th:title="${s == 'active'} ? 'Aktife al' :
+							                  (${s == 'completed'} ? 'Tamamlandı olarak işaretle' :
+							                  (${s == 'cancelled'} ? 'İptal et' : 'Beklemede yap'))">
+								<span th:text="${s == 'active'} ? 'Aktif' :
+								               (${s == 'completed'} ? 'Tamamlandı' :
+								               (${s == 'cancelled'} ? 'İptal' : 'Beklemede'))"></span>
+							</button>
+						</th:block>
+						<th:block th:unless="${endDatePast and (s == 'active' or s == 'pending')}">
+							<form th:action="@{/projects/{id}/status(id=${project.id})}" method="post" class="d-inline">
+								<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+								<input type="hidden" name="status" th:value="${s}"/>
+								<button type="submit" class="dropdown-item"
+								        th:classappend="${projectStatusLower == s} ? 'active'">
+									<span th:text="${s == 'active'} ? 'Aktif' :
+									               (${s == 'completed'} ? 'Tamamlandı' :
+									               (${s == 'cancelled'} ? 'İptal' : 'Beklemede'))"></span>
+								</button>
+							</form>
+						</th:block>
+					</li>
+				</ul>
+			</div>
+
+			<!-- Son tarih uzatma — sadece HR_ADMIN; aktif veya tamamlanmış projeler -->
+			<button th:if="${currentUserRole == 'HR_ADMIN' and canExtend}"
+			        class="btn btn-outline-warning btn-sm"
+			        data-bs-toggle="modal" data-bs-target="#extendModal" type="button">
+				<i class="bi bi-calendar-plus me-1"></i>Son Tarihi Uzat
+			</button>
+
+			<a th:href="@{/projects}" class="btn btn-outline-secondary btn-sm">
+				<i class="bi bi-arrow-left me-1"></i>Geri
+			</a>
+		</div>
+	</div>
+
+	<!-- Flash mesajlar -->
+	<div th:if="${successMsg}" class="alert alert-success alert-dismissible fade show" role="alert">
+		<span th:text="${successMsg}"></span>
+		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+	</div>
+	<div th:if="${errorMsg}" class="alert alert-danger alert-dismissible fade show" role="alert">
+		<span th:text="${errorMsg}"></span>
+		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+	</div>
+	<div th:if="${todoErrorMsg}" class="alert alert-warning alert-dismissible fade show" role="alert">
+		<i class="bi bi-exclamation-triangle me-1"></i><span th:text="${todoErrorMsg}"></span>
+		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+	</div>
+
+	<div class="row g-4">
+
+		<!-- ══════════════════════════════════════════════════════════════════════
+		     SOL KOLON: Proje bilgisi, üye ekleme, TODO listesi
+		     ══════════════════════════════════════════════════════════════════════ -->
+		<div class="col-md-4">
+
+			<!-- Proje Bilgisi -->
+			<div class="card">
+				<div class="card-header fw-semibold">Proje Bilgisi</div>
+				<ul class="list-group list-group-flush">
+					<li class="list-group-item">
+						<strong>Departman:</strong>
+						<span th:text="${project.department != null ? project.department.name : '—'}"></span>
+					</li>
+					<li class="list-group-item">
+						<strong>Başlangıç:</strong>
+						<span th:text="${#temporals.format(project.startDate,'dd.MM.yyyy')}"></span>
+					</li>
+					<li class="list-group-item">
+						<strong>Bitiş:</strong>
+						<span th:text="${#temporals.format(project.endDate,'dd.MM.yyyy')}"></span>
+						<span th:if="${endDatePast}" class="badge bg-warning text-dark ms-1">Geçmiş</span>
+					</li>
+					<li class="list-group-item">
+						<strong>Durum:</strong>
+						<span th:classappend="${projectStatusLower == 'active'} ? 'bg-success' :
+						                      (${projectStatusLower == 'completed'} ? 'bg-primary' :
+						                      (${projectStatusLower == 'cancelled'} ? 'bg-danger' : 'bg-secondary'))"
+						      class="badge"
+						      th:text="${projectStatusLower == 'active'} ? 'Aktif' :
+						               (${projectStatusLower == 'completed'} ? 'Tamamlandı' :
+						               (${projectStatusLower == 'cancelled'} ? 'İptal' : 'Beklemede'))"></span>
+					</li>
+					<li th:if="${project.description}" class="list-group-item">
+						<strong>Açıklama:</strong><br/>
+						<small class="text-muted" th:text="${project.description}"></small>
+					</li>
+				</ul>
+			</div>
+
+			<!-- Üye Ekleme Formu -->
+			<div th:if="${canManage and isActiveOrPending and availableEmployees != null and not #lists.isEmpty(availableEmployees)}"
+			     class="card mt-3">
+				<div class="card-header fw-semibold">Üye Ekle</div>
+				<div class="card-body">
+					<form th:action="@{/projects/{id}/members/add(id=${project.id})}" method="post">
+						<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+						<div class="mb-2">
+							<select name="employeeId" id="empSelect" class="form-select form-select-sm"
+							        title="Eklenecek çalışanı seçin">
+								<option value="">— Çalışan Seçin —</option>
+								<option th:each="e : ${availableEmployees}"
+								        th:value="${e.id}"
+								        th:text="${e.firstName + ' ' + e.lastName + ' (' + e.user?.role + ')'}">
+								</option>
+							</select>
+						</div>
+						<div id="autoRoleInfo" class="alert alert-info py-1 px-2 small mb-2 d-none"></div>
+						<button type="submit" class="btn btn-sm btn-primary w-100">
+							<i class="bi bi-person-plus me-1"></i>Ekle
+						</button>
+					</form>
+				</div>
+			</div>
+
+			<!-- ── TODO LİSTESİ ────────────────────────────────────────────── -->
+			<div class="card mt-3">
+				<div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+					<span><i class="bi bi-check2-square me-1"></i>Görevler</span>
+					<span class="badge bg-secondary" th:text="${#lists.size(todos)}"></span>
+				</div>
+				<div class="list-group list-group-flush" id="todo-list">
+					<div th:each="todo : ${todos}"
+					     th:id="'todo-' + ${todo.id}"
+					     th:classappend="${todo.status == 'COMPLETED'} ? 'todo-completed' : (${todo.status == 'FAILED'} ? 'todo-failed' : '')"
+					     class="list-group-item todo-item px-3 py-2">
+						<div class="d-flex justify-content-between align-items-start gap-2">
+							<div class="flex-grow-1 min-width-0">
+								<!-- Başlık -->
+								<div class="fw-semibold small text-truncate" th:text="${todo.title}"></div>
+								<!-- Atanan çalışan -->
+								<div class="text-muted" style="font-size:0.75rem">
+									<i class="bi bi-person me-1"></i>
+									<span th:text="${todo.assignedEmployeeName}"></span>
+								</div>
+								<!-- Tarih -->
+								<div class="text-muted" style="font-size:0.75rem">
+									<i class="bi bi-calendar3 me-1"></i>
+									<span th:text="${#temporals.format(todo.taskDate,'dd.MM.yyyy')}"></span>
+								</div>
+								<!-- Açıklama (varsa) -->
+								<div th:if="${todo.description}" class="text-muted mt-1" style="font-size:0.72rem"
+								     th:text="${#strings.length(todo.description) > 60}
+								               ? ${#strings.substring(todo.description,0,60) + '…'}
+								               : ${todo.description}">
+								</div>
+							</div>
+							<div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+								<!-- Durum rozeti -->
+								<span th:classappend="${todo.status == 'COMPLETED'} ? 'bg-success' :
+								                      (${todo.status == 'FAILED'} ? 'bg-danger' : 'bg-secondary')"
+								      th:id="'badge-' + ${todo.id}"
+								      class="badge todo-status-badge"
+								      th:text="${todo.status == 'COMPLETED'} ? 'Tamamlandı' :
+								               (${todo.status == 'FAILED'} ? 'Başarısız' : 'Bekliyor')">
+								</span>
+								<!-- +/x butonlar: sadece atanan çalışan, sadece TODO durumunda -->
+								<div th:if="${todo.canUpdate}" class="todo-actions d-flex gap-1">
+									<button class="btn btn-sm btn-success todo-action-btn py-0 px-1"
+									        title="Tamamlandı olarak işaretle"
+									        th:data-todo-id="${todo.id}"
+									        th:data-project-id="${project.id}"
+									        data-status="COMPLETED">
+										<i class="bi bi-plus-circle-fill"></i>
+									</button>
+									<button class="btn btn-sm btn-danger todo-action-btn py-0 px-1"
+									        title="Başarısız olarak işaretle"
+									        th:data-todo-id="${todo.id}"
+									        th:data-project-id="${project.id}"
+									        data-status="FAILED">
+										<i class="bi bi-x-circle-fill"></i>
+									</button>
+								</div>
+							</div>
+						</div>
+					</div>
+					<div th:if="${#lists.isEmpty(todos)}"
+					     class="list-group-item text-center text-muted py-3 small">
+						<i class="bi bi-inbox me-1"></i>Henüz görev yok.
+					</div>
+				</div>
+			</div>
+
+			<!-- ── TODO OLUŞTURMA FORMU (sadece Ekip Lideri) ─────────────── -->
+			<div th:if="${canCreateTodo}" class="card mt-3">
+				<div class="card-header fw-semibold">
+					<i class="bi bi-plus-square me-1"></i>Yeni Görev Ekle
+				</div>
+				<div class="card-body">
+					<form th:action="@{/projects/{id}/todos/add(id=${project.id})}"
+					      th:object="${todoForm}" method="post">
+						<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+						<div class="mb-2">
+							<label class="form-label form-label-sm" for="todoTitle">Başlık <span class="text-danger">*</span></label>
+							<input id="todoTitle" th:field="*{title}" class="form-control form-control-sm"
+							       th:classappend="${#fields.hasErrors('title')} ? 'is-invalid'"
+							       placeholder="Görev başlığı"/>
+							<div class="invalid-feedback" th:errors="*{title}"></div>
+						</div>
+
+						<div class="mb-2">
+							<label class="form-label form-label-sm" for="todoDesc">Açıklama</label>
+							<textarea id="todoDesc" th:field="*{description}"
+							          class="form-control form-control-sm" rows="2"
+							          placeholder="İsteğe bağlı açıklama…"></textarea>
+						</div>
+
+						<div class="mb-2">
+							<label class="form-label form-label-sm" for="todoDate">Görev Tarihi <span class="text-danger">*</span></label>
+							<input id="todoDate" th:field="*{taskDate}" type="date"
+							       class="form-control form-control-sm"
+							       th:attr="min=${#temporals.format(#temporals.createToday(),'yyyy-MM-dd')}"
+							       th:classappend="${#fields.hasErrors('taskDate')} ? 'is-invalid'"/>
+							<div class="invalid-feedback" th:errors="*{taskDate}"></div>
+						</div>
+
+						<div class="mb-3">
+							<label class="form-label form-label-sm" for="todoEmployee">Çalışan <span class="text-danger">*</span></label>
+							<select id="todoEmployee" th:field="*{assignedEmployeeId}"
+							        class="form-select form-select-sm"
+							        th:classappend="${#fields.hasErrors('assignedEmployeeId')} ? 'is-invalid'">
+								<option value="">— Çalışan Seçin —</option>
+								<option th:each="e : ${todoAssignableMembers}"
+								        th:value="${e.id}"
+								        th:text="${e.firstName + ' ' + e.lastName}"></option>
+							</select>
+							<div class="invalid-feedback" th:errors="*{assignedEmployeeId}"></div>
+						</div>
+
+						<button type="submit" class="btn btn-sm btn-primary w-100">
+							<i class="bi bi-plus-lg me-1"></i>Görevi Oluştur
+						</button>
+					</form>
+				</div>
+			</div>
+
+		</div>
+		<!-- / SOL KOLON -->
+
+		<!-- ══════════════════════════════════════════════════════════════════════
+		     SAĞ KOLON: Ekip üyeleri tablosu + İlerleme grafiği
+		     ══════════════════════════════════════════════════════════════════════ -->
+		<div class="col-md-8">
+
+			<!-- Ekip Üyeleri Tablosu -->
+			<div class="card">
+				<div class="card-header fw-semibold">
+					<i class="bi bi-people me-2"></i>
+					Ekip Üyeleri (<span th:text="${#lists.size(project.members)}"></span>)
+				</div>
+				<div class="card-body p-0">
+					<table class="table table-hover mb-0">
+						<thead class="table-light">
+							<tr>
+								<th>Ad Soyad</th>
+								<th>Departman</th>
+								<th>Ünvan</th>
+								<th>Proje Rolü</th>
+								<th th:if="${canManage and isActiveOrPending}">İşlem</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr th:each="ep : ${project.members}">
+								<td>
+									<a th:href="@{/departments/{id}(id=${ep.employee.department?.id})}"
+									   th:text="${ep.employee.firstName + ' ' + ep.employee.lastName}"></a>
+								</td>
+								<td th:text="${ep.employee.department?.name}"></td>
+								<td>
+									<small class="text-muted" th:text="${ep.employee.role?.title}"></small>
+								</td>
+								<td>
+									<span th:classappend="${ep.roleInProject == 'Ekip Lideri'} ? 'bg-warning text-dark' : 'bg-info text-dark'"
+									      class="badge" th:text="${ep.roleInProject}"></span>
+								</td>
+								<td th:if="${canManage and isActiveOrPending}">
+									<form th:unless="${ep.roleInProject == 'Ekip Lideri' and leaderCount <= 1}"
+									      th:action="@{/projects/{id}/members/remove(id=${project.id})}"
+									      method="post"
+									      onsubmit="return confirm('Bu üyeyi projeden çıkarmak istediğinize emin misiniz?')">
+										<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+										<input type="hidden" name="employeeId" th:value="${ep.employee.id}"/>
+										<button class="btn btn-sm btn-outline-danger" type="submit" title="Projeden çıkar">
+											<i class="bi bi-person-x"></i>
+										</button>
+									</form>
+									<span th:if="${ep.roleInProject == 'Ekip Lideri' and leaderCount <= 1}"
+									      class="badge bg-secondary" title="Tek lider — çıkarılamaz">
+										<i class="bi bi-lock"></i>
+									</span>
+								</td>
+							</tr>
+							<tr th:if="${#lists.isEmpty(project.members)}">
+								<td colspan="5" class="text-center py-3 text-muted">Henüz üye yok.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+
+			<!-- ── PROJE İLERLEME GRAFİĞİ ─────────────────────────────────── -->
+			<div class="card mt-4">
+				<div class="card-header fw-semibold">
+					<i class="bi bi-pie-chart-fill me-1 text-primary"></i>Proje İlerlemesi
+				</div>
+				<div class="card-body">
+					<div th:if="${progress['total'] == 0}" class="text-center text-muted py-4">
+						<i class="bi bi-bar-chart fs-2 d-block mb-2 opacity-25"></i>
+						<small>Henüz görev eklenmedi.</small>
+					</div>
+					<div th:unless="${progress['total'] == 0}" class="row align-items-center g-3">
+						<!-- Donut chart -->
+						<div class="col-sm-5 text-center position-relative">
+							<canvas id="progressChart" style="max-height:180px"></canvas>
+							<div class="chart-center-label">
+								<div class="fw-bold fs-5" id="completionPct">
+									<span th:text="${progress['total'] > 0}
+									               ? ${#numbers.formatDecimal(progress['completed'] * 100.0 / progress['total'], 1, 0)}
+									               : '0'">0</span>%
+								</div>
+								<div class="text-muted" style="font-size:0.7rem">tamamlandı</div>
+							</div>
+						</div>
+						<!-- Sayaçlar -->
+						<div class="col-sm-7">
+							<div class="d-flex flex-column gap-2">
+								<div class="d-flex justify-content-between align-items-center">
+									<span class="d-flex align-items-center gap-2">
+										<span class="badge rounded-pill bg-success" style="width:12px;height:12px;display:inline-block;padding:0"></span>
+										<small>Tamamlandı</small>
+									</span>
+									<strong id="completedCount" th:text="${progress['completed']}">0</strong>
+								</div>
+								<div class="d-flex justify-content-between align-items-center">
+									<span class="d-flex align-items-center gap-2">
+										<span class="badge rounded-pill bg-danger" style="width:12px;height:12px;display:inline-block;padding:0"></span>
+										<small>Başarısız</small>
+									</span>
+									<strong id="failedCount" th:text="${progress['failed']}">0</strong>
+								</div>
+								<div class="d-flex justify-content-between align-items-center">
+									<span class="d-flex align-items-center gap-2">
+										<span class="badge rounded-pill bg-secondary" style="width:12px;height:12px;display:inline-block;padding:0"></span>
+										<small>Bekliyor</small>
+									</span>
+									<strong id="pendingCount" th:text="${progress['pending']}">0</strong>
+								</div>
+								<hr class="my-1"/>
+								<div class="d-flex justify-content-between align-items-center">
+									<small class="text-muted">Toplam Görev</small>
+									<strong id="totalCount" th:text="${progress['total']}">0</strong>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+		</div>
+		<!-- / SAĞ KOLON -->
+	</div>
+
+	<!-- ── MODALlar ──────────────────────────────────────────────────────────── -->
+
+	<!-- 1) Bitiş tarihi geçmiş → yeni tarih ile aktifleştirme modali -->
+	<div th:if="${currentUserRole == 'HR_ADMIN'}" class="modal fade" id="reactivateModal" tabindex="-1"
+	     aria-labelledby="reactivateModalLabel" aria-hidden="true">
+		<div class="modal-dialog modal-sm">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h6 class="modal-title" id="reactivateModalLabel">Yeni Bitiş Tarihi Gerekli</h6>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+				</div>
+				<form th:action="@{/projects/{id}/status(id=${project.id})}" method="post">
+					<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+					<input type="hidden" name="status" id="modalStatus"/>
+					<div class="modal-body">
+						<p class="small text-muted mb-2">
+							Projenin bitiş tarihi geçmiş. Aktifleştirmek için yeni bir bitiş tarihi seçin.
+						</p>
+						<input type="date" name="newEndDate" id="modalEndDate"
+						       class="form-control form-control-sm"
+						       th:attr="min=${#temporals.format(#temporals.createToday().plusDays(1),'yyyy-MM-dd')}"
+						       required/>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">İptal</button>
+						<button type="submit" class="btn btn-sm btn-primary">Onayla</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<!-- 2) Son tarih uzatma modali -->
+	<div th:if="${currentUserRole == 'HR_ADMIN'}" class="modal fade" id="extendModal" tabindex="-1"
+	     aria-labelledby="extendModalLabel" aria-hidden="true">
+		<div class="modal-dialog modal-sm">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h6 class="modal-title" id="extendModalLabel">Son Tarihi Uzat</h6>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+				</div>
+				<form th:action="@{/projects/{id}/extend(id=${project.id})}" method="post">
+					<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+					<div class="modal-body">
+						<p class="small text-muted mb-1">
+							Mevcut bitiş tarihi:
+							<strong th:text="${#temporals.format(project.endDate,'dd.MM.yyyy')}"></strong>
+						</p>
+						<label class="form-label small" for="newEndDateInput">Yeni Bitiş Tarihi</label>
+						<input type="date" name="newEndDate" id="newEndDateInput"
+						       class="form-control form-control-sm"
+						       th:attr="min=${#temporals.format(project.endDate.plusDays(1),'yyyy-MM-dd')}"
+						       required/>
+						<small class="text-muted">Tüm ekip üyeleri bildirim alacak.</small>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">İptal</button>
+						<button type="submit" class="btn btn-sm btn-warning">Uzat</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+	/*<![CDATA[*/
+
+	// ── CSRF ──────────────────────────────────────────────────────────────────
+	const csrfToken  = document.querySelector('meta[name="_csrf"]')?.content;
+	const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+	// ── İLERLEME GRAFİĞİ ─────────────────────────────────────────────────────
+	const initialProgress = {
+		completed : /*[[${progress['completed']}]]*/ 0,
+		failed    : /*[[${progress['failed']}]]*/ 0,
+		pending   : /*[[${progress['pending']}]]*/ 0,
+		total     : /*[[${progress['total']}]]*/ 0
+	};
+
+	let progressChart = null;
+	const chartCanvas = document.getElementById('progressChart');
+
+	if (chartCanvas && initialProgress.total > 0) {
+		progressChart = new Chart(chartCanvas.getContext('2d'), {
+			type: 'doughnut',
+			data: {
+				labels: ['Tamamlandı', 'Başarısız', 'Bekliyor'],
+				datasets: [{
+					data: [initialProgress.completed, initialProgress.failed, initialProgress.pending],
+					backgroundColor: ['#198754', '#dc3545', '#adb5bd'],
+					borderWidth: 2,
+					borderColor: '#fff'
+				}]
+			},
+			options: {
+				cutout: '68%',
+				plugins: {
+					legend: { display: false },
+					tooltip: {
+						callbacks: {
+							label: ctx => ' ' + ctx.label + ': ' + ctx.parsed
+						}
+					}
+				},
+				animation: { duration: 400 }
+			}
+		});
+	}
+
+	function updateProgress(data) {
+		// Sayaçları güncelle
+		document.getElementById('completedCount').textContent = data.completed;
+		document.getElementById('failedCount').textContent    = data.failed;
+		document.getElementById('pendingCount').textContent   = data.pending;
+		document.getElementById('totalCount').textContent     = data.total;
+
+		// Yüzde etiketi güncelle
+		const pct = data.total > 0 ? Math.round(data.completed * 100 / data.total) : 0;
+		const pctEl = document.getElementById('completionPct');
+		if (pctEl) pctEl.querySelector('span').textContent = pct;
+
+		// Grafik güncelle
+		if (progressChart) {
+			progressChart.data.datasets[0].data = [data.completed, data.failed, data.pending];
+			progressChart.update();
+		}
+	}
+
+	// ── TODO DURUM GÜNCELLEME BUTONLARI ───────────────────────────────────────
+	document.querySelectorAll('.todo-action-btn').forEach(btn => {
+		btn.addEventListener('click', function () {
+			const todoId   = this.dataset.todoId;
+			const projectId = this.dataset.projectId;
+			const newStatus = this.dataset.status;
+			const todoItem = document.getElementById('todo-' + todoId);
+
+			// Çift tıklamayı önle
+			this.closest('.todo-actions')?.querySelectorAll('button').forEach(b => b.disabled = true);
+
+			fetch(`/projects/${projectId}/todos/${todoId}/status`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/x-www-form-urlencoded',
+					[csrfHeader]: csrfToken
+				},
+				body: new URLSearchParams({ status: newStatus })
+			})
+			.then(r => r.json())
+			.then(data => {
+				if (data.success) {
+					// Rozeti güncelle
+					const badge = document.getElementById('badge-' + todoId);
+					if (newStatus === 'COMPLETED') {
+						badge.className = 'badge bg-success todo-status-badge';
+						badge.textContent = 'Tamamlandı';
+						todoItem.classList.add('todo-completed');
+					} else {
+						badge.className = 'badge bg-danger todo-status-badge';
+						badge.textContent = 'Başarısız';
+						todoItem.classList.add('todo-failed');
+					}
+					// Butonları kaldır
+					todoItem.querySelector('.todo-actions')?.remove();
+					// Grafiği ve sayaçları güncelle
+					updateProgress(data);
+				} else {
+					alert(data.error || 'Güncelleme başarısız oldu.');
+					todoItem?.querySelector('.todo-actions')?.querySelectorAll('button')
+					         .forEach(b => b.disabled = false);
+				}
+			})
+			.catch(() => {
+				alert('Sunucuya ulaşılamadı, lütfen sayfayı yenileyin.');
+				todoItem?.querySelector('.todo-actions')?.querySelectorAll('button')
+				         .forEach(b => b.disabled = false);
+			});
+		});
+	});
+
+	// ── ÜYE SEÇİMİNDE ROL BİLGİSİ ────────────────────────────────────────────
+	document.getElementById('empSelect')?.addEventListener('change', function () {
+		const info = document.getElementById('autoRoleInfo');
+		const text = this.options[this.selectedIndex]?.text ?? '';
+		if (!this.value) { info.classList.add('d-none'); return; }
+		const match = text.match(/\((\w+)\)$/);
+		const sysRole = match ? match[1] : '';
+		const projRole = ['MANAGER', 'HR_MANAGER'].includes(sysRole) ? 'Ekip Lideri' : 'Üye';
+		info.textContent = 'Proje rolü otomatik atanacak: ' + projRole;
+		info.classList.remove('d-none');
+	});
+
+	// ── BİTİŞ TARİHİ GEÇMİŞ → MODALı AÇ ────────────────────────────────────
+	function openReactivateModal(status) {
+		document.getElementById('modalStatus').value = status;
+		document.getElementById('modalEndDate').value = '';
+		new bootstrap.Modal(document.getElementById('reactivateModal')).show();
+	}
+
+	const pendingStatus = /*[[${pendingStatus}]]*/ null;
+	if (pendingStatus) openReactivateModal(pendingStatus);
+
+	/*]]>*/
+</script>
+</body>
+</html>

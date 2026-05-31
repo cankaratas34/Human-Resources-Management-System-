@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<meta name="_csrf" th:content="${_csrf.token}"/>
+	<meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+	<title>HRMS — Ana Sayfa</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+	<link th:href="@{/css/styles.css}" rel="stylesheet"/>
+	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+	<style>
+		/* ── Employee avatar circle ── */
+		.emp-avatar {
+			width: 40px; height: 40px;
+			border-radius: 50%;
+			display: flex; align-items: center; justify-content: center;
+			font-size: 13px; font-weight: 700; color: #fff;
+			flex-shrink: 0; letter-spacing: -0.5px;
+			background: #6c757d;
+		}
+		/* ── Department badge pill ── */
+		.dept-pill {
+			font-size: 0.72rem; padding: 3px 9px; white-space: nowrap;
+			background: #6c757d; color: #fff;
+		}
+		/* ── Project progress card ── */
+		.project-progress-card {
+			background: #f8f9fa; border-radius: 10px;
+			transition: box-shadow 0.15s ease, transform 0.1s ease;
+		}
+		.project-progress-card:hover {
+			box-shadow: 0 4px 16px rgba(0,0,0,.10);
+			transform: translateY(-1px);
+		}
+		/* ── Insights section header ── */
+		.insights-section-title {
+			font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
+			text-transform: uppercase; color: #6c757d;
+			margin-bottom: 0.75rem; margin-top: 0.25rem;
+		}
+		/* ── Recent employee list hover ── */
+		.emp-row-item { transition: background 0.12s; }
+		.emp-row-item:hover { background: #f0f4ff !important; }
+		/* ── Chart legend row ── */
+		.chart-legend-row {
+			display: flex; align-items: center;
+			justify-content: space-between; margin-bottom: 6px; font-size: 0.8rem;
+		}
+		.chart-legend-dot {
+			width: 10px; height: 10px; border-radius: 2px;
+			display: inline-block; flex-shrink: 0;
+		}
+		/* ── Notification bell (header) ── */
+		.notif-bell-btn {
+			background: none; border: none; cursor: pointer;
+			padding: 5px 7px; position: relative;
+			color: #6c757d; border-radius: 8px;
+			transition: color .15s, background .15s;
+			line-height: 1;
+		}
+		.notif-bell-btn:hover { color: #2563eb; background: #eff6ff; }
+		.notif-bell-btn i { font-size: 1.05rem; display: block; }
+		.notif-badge {
+			position: absolute; top: -2px; right: -4px;
+			min-width: 17px; height: 17px; padding: 0 4px;
+			background: #ef4444; color: #fff; border-radius: 9px;
+			font-size: 10px; font-weight: 700; line-height: 17px;
+			text-align: center; border: 2px solid #f1f5f9;
+		}
+		.notif-panel {
+			position: absolute; right: 0; top: calc(100% + 10px);
+			width: 320px; max-height: 420px;
+			background: #fff; border: 1px solid #e2e8f0;
+			border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,.18);
+			z-index: 9999; display: none; flex-direction: column; overflow: hidden;
+		}
+		.notif-panel-header {
+			display: flex; align-items: center; justify-content: space-between;
+			padding: 11px 15px; border-bottom: 1px solid #f1f5f9; flex-shrink: 0;
+		}
+		.notif-panel-title { font-weight: 700; font-size: 13px; color: #0f172a; }
+		.notif-panel-markall {
+			border: none; background: none; font-size: 11px;
+			color: #2563eb; cursor: pointer; padding: 0;
+		}
+		.notif-panel-markall:hover { text-decoration: underline; }
+		.notif-panel-list { overflow-y: auto; flex: 1; }
+		.notif-item {
+			padding: 11px 15px; border-bottom: 1px solid #f8fafc;
+			transition: background .1s;
+		}
+		.notif-item:last-child { border-bottom: none; }
+		.notif-item:hover { background: #f8fafc; }
+		.notif-item--unread { background: #eff6ff; border-left: 3px solid #2563eb; }
+		.notif-item--unread:hover { background: #dbeafe; }
+		.notif-msg { font-size: 12.5px; color: #1e293b; line-height: 1.45; margin-bottom: 3px; }
+		.notif-time { font-size: 10.5px; color: #94a3b8; }
+		.notif-empty { text-align: center; padding: 28px 16px; color: #94a3b8; font-size: 13px; }
+		.notif-error { color: #ef4444; }
+
+		/* ── Quick Access strip ── */
+		.quick-access-strip {
+			display: flex; flex-wrap: wrap; gap: 7px;
+			padding: 12px 0 16px; border-bottom: 1px solid #e2e8f0;
+			margin-bottom: 1.25rem;
+		}
+		.quick-access-strip a {
+			display: inline-flex; align-items: center; gap: 5px;
+			padding: 5px 13px; border-radius: 20px;
+			font-size: 12.5px; font-weight: 500;
+			color: #475569; background: #f8fafc;
+			border: 1px solid #e2e8f0; text-decoration: none;
+			transition: all .15s;
+		}
+		.quick-access-strip a:hover {
+			background: #2563eb; color: #fff; border-color: #2563eb;
+		}
+		.quick-access-strip a i { font-size: 13px; }
+
+		/* ── Team member card ── */
+		.team-member-card {
+			transition: box-shadow 0.12s, background 0.12s;
+			cursor: default;
+		}
+		.team-member-card:hover {
+			box-shadow: 0 2px 10px rgba(0,0,0,.08);
+			background: #f0f4ff !important;
+		}
+		.team-email-link {
+			font-size: 0.68rem; max-width: 100%; display: block;
+			overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+		}
+		/* ── Weather / clock widget ── */
+		#header-info-bar {
+			display: flex; align-items: center; gap: 0.75rem;
+			font-size: 0.82rem; color: #6c757d;
+		}
+		#header-info-bar .info-sep { opacity: 0.3; }
+		#header-info-bar .weather-icon { font-size: 1rem; }
+		#live-clock { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 0.03em; }
+	</style>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+	<div sec:authorize="!isAuthenticated()" class="card p-4 mb-4">
+		<h1 class="display-6">İnsan Kaynakları Yönetim Sistemi</h1>
+		<p class="lead text-secondary">Devam etmek için giriş yapın.</p>
+		<a class="btn btn-primary" th:href="@{/login}">Giriş sayfası</a>
+	</div>
+
+	<div sec:authorize="isAuthenticated()">
+		<div class="page-header">
+			<h4><i class="bi bi-house-door"></i> Ana Sayfa</h4>
+			<div id="header-info-bar">
+				<!-- Saat -->
+				<span><i class="bi bi-clock me-1"></i><span id="live-clock">--:--</span></span>
+				<span class="info-sep">|</span>
+				<!-- Hava durumu + konum -->
+				<span id="weather-widget">
+					<i class="bi bi-cloud weather-icon me-1 opacity-50"></i>
+					<span class="opacity-50">yükleniyor…</span>
+				</span>
+				<span class="info-sep">|</span>
+				<!-- Bildirim Zili + Hoş geldiniz (aynı div içinde yan yana) -->
+				<div class="d-flex align-items-center gap-2 position-relative">
+					<!-- Bell wrapper (dropdown buraya relative pozisyonlanır) -->
+					<div class="position-relative" th:if="${currentUser != null}">
+						<button id="notifBellBtn" type="button" class="notif-bell-btn"
+								th:attr="data-emp-id=${currentUser.employeeId}"
+								title="Bildirimler">
+							<i class="bi bi-bell-fill"></i>
+							<span id="notifBadge" class="notif-badge d-none">0</span>
+						</button>
+						<!-- Açılır bildirim paneli -->
+						<div id="notifPanel" class="notif-panel">
+							<div class="notif-panel-header">
+								<span class="notif-panel-title">
+									<i class="bi bi-bell-fill me-1 text-primary"></i> Bildirimler
+								</span>
+								<button id="notifMarkAll" type="button" class="notif-panel-markall">
+									Tümünü okundu işaretle
+								</button>
+							</div>
+							<div id="notifList" class="notif-panel-list">
+								<div class="notif-empty">Yükleniyor…</div>
+							</div>
+						</div>
+					</div>
+					<!-- Hoş geldiniz -->
+					<span>
+						Hoş geldiniz,
+						<strong th:text="${currentUser != null ? currentUser.fullName : 'Kullanıcı'}">Kullanıcı</strong>
+					</span>
+				</div>
+			</div>
+		</div>
+
+		<!-- ── Hızlı Erişim Şeridi ──────────────────────────────────────────── -->
+		<nav class="quick-access-strip" aria-label="Hızlı Erişim">
+			<a th:href="@{/leaves}">
+				<i class="bi bi-calendar-check"></i> İzin Talepleri
+			</a>
+			<a th:href="@{/expenses}"
+			   th:unless="${#authentication.getPrincipal().getSystemRole() == 'INTERN'}">
+				<i class="bi bi-receipt"></i> Harcamalar
+			</a>
+			<a th:href="@{/attendance}">
+				<i class="bi bi-person-check"></i> Devam Takibi
+			</a>
+			<a th:href="@{/projects}">
+				<i class="bi bi-kanban"></i> Projeler
+			</a>
+			<a th:href="@{/performance}">
+				<i class="bi bi-bar-chart-line"></i> Performans
+			</a>
+			<a th:href="@{/shifts}"
+			   th:unless="${#authentication.getPrincipal().getSystemRole() == 'INTERN'}">
+				<i class="bi bi-calendar3"></i> Vardiyalar
+			</a>
+			<a th:if="${!isEmployee}" th:href="@{/employees}">
+				<i class="bi bi-people"></i> Çalışanlar
+			</a>
+			<a th:if="${!isEmployee}" th:href="@{/payslips}">
+				<i class="bi bi-file-earmark-text"></i> Bordrolar
+			</a>
+			<a th:if="${isEmployee and !isIntern}" th:href="@{/payslips/my-payslips}">
+				<i class="bi bi-file-earmark-text"></i> Bordrom
+			</a>
+		</nav>
+
+		<!-- ── Top stat cards ──────────────────────────────────────────────── -->
+		<div class="row g-3 mb-4">
+			<div class="col-sm-6 col-xl-3">
+				<div class="card h-100">
+					<div class="stat-card">
+						<div class="stat-icon bg-primary-soft"><i class="bi bi-people"></i></div>
+						<div>
+							<div class="text-secondary small">Toplam Çalışan</div>
+							<div class="fs-3 fw-bold" th:text="${totalEmployees}">0</div>
+						</div>
+					</div>
+					<div class="card-footer bg-transparent">
+						<a class="btn btn-sm btn-outline-primary w-100" th:href="@{/employees}">Çalışanlara Git</a>
+					</div>
+				</div>
+			</div>
+			<div class="col-sm-6 col-xl-3">
+				<div class="card h-100">
+					<div class="stat-card">
+						<div class="stat-icon bg-success-soft"><i class="bi bi-building"></i></div>
+						<div>
+							<div class="text-secondary small">Toplam Departman</div>
+							<div class="fs-3 fw-bold" th:text="${totalDepartments}">0</div>
+						</div>
+					</div>
+					<div class="card-footer bg-transparent">
+						<a class="btn btn-sm btn-outline-success w-100" th:href="@{/departments}">Departmanlara Git</a>
+					</div>
+				</div>
+			</div>
+			<div class="col-sm-6 col-xl-3">
+				<div class="card h-100">
+					<div class="stat-card">
+						<div class="stat-icon bg-warning-soft"><i class="bi bi-calendar-check"></i></div>
+						<div>
+							<div class="text-secondary small"
+								 th:text="${isEmployee} ? 'Bekleyen İzin Talebim' : 'Onay Bekleyen İzin'">Bekleyen İzin</div>
+							<div class="fs-3 fw-bold" th:text="${pendingLeaves}">0</div>
+						</div>
+					</div>
+					<div class="card-footer bg-transparent">
+						<a class="btn btn-sm btn-outline-warning w-100" th:href="@{/leaves}">İzinlere Git</a>
+					</div>
+				</div>
+			</div>
+			<div class="col-sm-6 col-xl-3">
+				<div class="card h-100">
+					<div class="stat-card">
+						<div class="stat-icon bg-danger-soft"><i class="bi bi-receipt"></i></div>
+						<div>
+							<div class="text-secondary small"
+								 th:text="${isEmployee} ? 'Bekleyen Harcamam' : 'Onay Bekleyen Harcama'">Bekleyen Harcama</div>
+							<div class="fs-3 fw-bold" th:text="${pendingExpenses}">0</div>
+						</div>
+					</div>
+					<div class="card-footer bg-transparent">
+						<a class="btn btn-sm btn-outline-danger w-100" th:href="@{/expenses}">Harcamalara Git</a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ── Employee / Intern personal section ─────────────────────────── -->
+		<div th:if="${isEmployee}">
+
+			<!-- Row A: annual leave balance + performance score + recent leaves -->
+			<div class="row g-3 mb-4">
+				<!-- Yıllık İzin Bakiyem (EMPLOYEE) / Hastalık İzni Bakiyem (INTERN) -->
+				<div class="col-sm-6 col-xl-3">
+					<div class="card h-100 text-center">
+						<div class="card-body d-flex flex-column align-items-center justify-content-center gap-2 py-4">
+							<i class="bi bi-umbrella fs-1 text-info"></i>
+							<!-- INTERN: hastalık izni bakiyesi -->
+							<th:block th:if="${isIntern}">
+								<div class="text-secondary small">Hastalık İzni Bakiyem</div>
+								<div th:if="${sickLeaveBalance != null}">
+									<span class="fs-1 fw-bold text-info"
+										  th:text="${sickLeaveBalance.availableDays}">0</span>
+									<span class="text-secondary">
+										&nbsp;/&nbsp;<span th:text="${sickLeaveBalance.totalDays}">0</span> gün
+									</span>
+								</div>
+								<div th:if="${sickLeaveBalance == null}" class="text-secondary small">Bakiye kaydı yok</div>
+							</th:block>
+							<!-- EMPLOYEE: yıllık izin bakiyesi -->
+							<th:block th:unless="${isIntern}">
+								<div class="text-secondary small">Yıllık İzin Bakiyem</div>
+								<div th:if="${annualLeaveBalance != null}">
+									<span class="fs-1 fw-bold text-info"
+										  th:text="${annualLeaveBalance.availableDays}">0</span>
+									<span class="text-secondary">
+										&nbsp;/&nbsp;<span th:text="${annualLeaveBalance.totalDays}">0</span> gün
+									</span>
+								</div>
+								<div th:if="${annualLeaveBalance == null}" class="text-secondary small">Bakiye kaydı yok</div>
+							</th:block>
+						</div>
+						<div class="card-footer bg-transparent">
+							<a class="btn btn-sm btn-outline-info w-100" th:href="@{/leaves}">Bakiye Detayı</a>
+						</div>
+					</div>
+				</div>
+
+				<!-- Latest performance score -->
+				<div class="col-sm-6 col-xl-3">
+					<div class="card h-100 text-center">
+						<div class="card-body d-flex flex-column align-items-center justify-content-center gap-2 py-4">
+							<i class="bi bi-bar-chart-line fs-1 text-secondary"></i>
+							<div class="text-secondary small">Son Performans Puanım</div>
+							<div th:if="${latestPerformanceScore != null}">
+								<span th:class="${latestPerformanceScore.doubleValue() < 5.0
+								                  ? 'fs-1 fw-bold text-danger'
+								                  : 'fs-1 fw-bold text-success'}"
+									  th:text="${#numbers.formatDecimal(latestPerformanceScore, 1, 2)}">—</span>
+								<span class="text-secondary fs-5"> / 10</span>
+								<div class="small text-secondary mt-1"
+									 th:text="${latestPerformancePeriod}">—</div>
+							</div>
+							<div th:if="${latestPerformanceScore == null}"
+								 class="text-secondary small">Henüz değerlendirme yok</div>
+						</div>
+						<div class="card-footer bg-transparent">
+							<a class="btn btn-sm btn-outline-secondary w-100" th:href="@{/performance}">Tüm Değerlendirmeler</a>
+						</div>
+					</div>
+				</div>
+
+				<!-- Recent leave requests -->
+				<div class="col-xl-6">
+					<div class="card h-100">
+						<div class="card-header"><i class="bi bi-calendar-check me-1"></i> Son İzin Taleplerim</div>
+						<div class="table-responsive">
+							<table class="table table-sm table-hover mb-0">
+								<thead class="table-light">
+								<tr><th>Tür</th><th>Başlangıç</th><th>Bitiş</th><th>Durum</th></tr>
+								</thead>
+								<tbody>
+								<tr th:each="lr : ${myRecentLeaves}">
+									<td th:text="${lr.leaveType}">—</td>
+									<td th:text="${lr.startDate}">—</td>
+									<td th:text="${lr.endDate}">—</td>
+									<td>
+										<span th:class="${lr.status == 'APPROVED'  ? 'badge text-bg-success'  :
+										                  lr.status == 'REJECTED'  ? 'badge text-bg-danger'   :
+										                  lr.status == 'CANCELLED' ? 'badge text-bg-secondary':
+										                                              'badge text-bg-warning'}"
+											  th:text="${lr.status}">—</span>
+									</td>
+								</tr>
+								<tr th:if="${myRecentLeaves == null || myRecentLeaves.isEmpty()}">
+									<td colspan="4" class="text-center text-secondary small py-3">İzin talebi yok.</td>
+								</tr>
+								</tbody>
+							</table>
+						</div>
+						<div class="card-footer bg-transparent text-end">
+							<a class="btn btn-sm btn-outline-secondary" th:href="@{/leaves}">Tümünü Gör</a>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Row B: recent expenses (full width) -->
+			<div class="row g-3 mb-4">
+				<div class="col-12">
+					<div class="card">
+						<div class="card-header"><i class="bi bi-receipt me-1"></i> Son Harcamalarım</div>
+						<div class="table-responsive">
+							<table class="table table-sm table-hover mb-0">
+								<thead class="table-light">
+								<tr><th>Kategori</th><th>Açıklama</th><th class="text-end">Tutar</th><th>Durum</th></tr>
+								</thead>
+								<tbody>
+								<tr th:each="ex : ${myRecentExpenses}">
+									<td th:text="${ex.category}">—</td>
+									<td th:text="${ex.description != null and ex.description.length() > 40
+									               ? ex.description.substring(0, 40) + '…'
+									               : ex.description}">—</td>
+									<td class="text-end"
+										th:text="${#numbers.formatDecimal(ex.amount, 1, 2) + ' ₺'}">—</td>
+									<td>
+										<span th:class="${ex.status == 'APPROVED'   ? 'badge text-bg-success'  :
+										                  ex.status == 'REJECTED'   ? 'badge text-bg-danger'   :
+										                  ex.status == 'REIMBURSED' ? 'badge text-bg-info'     :
+										                                               'badge text-bg-warning'}"
+											  th:text="${ex.status}">—</span>
+									</td>
+								</tr>
+								<tr th:if="${myRecentExpenses == null || myRecentExpenses.isEmpty()}">
+									<td colspan="4" class="text-center text-secondary small py-3">Harcama yok.</td>
+								</tr>
+								</tbody>
+							</table>
+						</div>
+						<div class="card-footer bg-transparent text-end">
+							<a class="btn btn-sm btn-outline-secondary" th:href="@{/expenses}">Tümünü Gör</a>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div><!-- /isEmployee -->
+
+		<!-- ── Manager / HR / Admin approval section ──────────────────────── -->
+		<div th:if="${!isEmployee}" class="row g-3 mb-4">
+			<!-- Pending leaves awaiting approval -->
+			<div class="col-lg-6">
+				<div class="card h-100">
+					<div class="card-header d-flex justify-content-between align-items-center">
+						<span><i class="bi bi-calendar-check me-1"></i> Onay Bekleyen İzinler</span>
+						<span class="badge text-bg-warning" th:text="${pendingLeaves}">0</span>
+					</div>
+					<div class="table-responsive">
+						<table class="table table-sm table-hover mb-0">
+							<thead class="table-light">
+							<tr><th>Çalışan</th><th>Tür</th><th>Başlangıç</th><th>Bitiş</th></tr>
+							</thead>
+							<tbody>
+							<tr th:each="lr : ${pendingLeavesForApproval}">
+								<td th:text="${lr.employee != null
+								               ? lr.employee.firstName + ' ' + lr.employee.lastName
+								               : '-'}">—</td>
+								<td th:text="${lr.leaveType}">—</td>
+								<td th:text="${lr.startDate}">—</td>
+								<td th:text="${lr.endDate}">—</td>
+							</tr>
+							<tr th:if="${pendingLeavesForApproval == null || pendingLeavesForApproval.isEmpty()}">
+								<td colspan="4" class="text-center text-secondary small py-3">
+									Onay bekleyen izin yok.
+								</td>
+							</tr>
+							</tbody>
+						</table>
+					</div>
+					<div class="card-footer bg-transparent text-end">
+						<a class="btn btn-sm btn-outline-warning" th:href="@{/leaves}">İzin Sayfasına Git</a>
+					</div>
+				</div>
+			</div>
+
+			<!-- Pending expenses awaiting approval -->
+			<div class="col-lg-6">
+				<div class="card h-100">
+					<div class="card-header d-flex justify-content-between align-items-center">
+						<span><i class="bi bi-receipt me-1"></i> Onay Bekleyen Harcamalar</span>
+						<span class="badge text-bg-danger" th:text="${pendingExpenses}">0</span>
+					</div>
+					<div class="table-responsive">
+						<table class="table table-sm table-hover mb-0">
+							<thead class="table-light">
+							<tr><th>Çalışan</th><th>Kategori</th><th>Açıklama</th><th class="text-end">Tutar</th></tr>
+							</thead>
+							<tbody>
+							<tr th:each="ex : ${pendingExpensesForApproval}">
+								<td th:text="${ex.employee != null
+								               ? ex.employee.firstName + ' ' + ex.employee.lastName
+								               : '-'}">—</td>
+								<td th:text="${ex.category}">—</td>
+								<td th:text="${ex.description != null and ex.description.length() > 22
+								               ? ex.description.substring(0, 22) + '…'
+								               : ex.description}">—</td>
+								<td class="text-end"
+									th:text="${#numbers.formatDecimal(ex.amount, 1, 2) + ' ₺'}">—</td>
+							</tr>
+							<tr th:if="${pendingExpensesForApproval == null || pendingExpensesForApproval.isEmpty()}">
+								<td colspan="4" class="text-center text-secondary small py-3">
+									Onay bekleyen harcama yok.
+								</td>
+							</tr>
+							</tbody>
+						</table>
+					</div>
+					<div class="card-footer bg-transparent text-end">
+						<a class="btn btn-sm btn-outline-danger" th:href="@{/expenses}">Harcama Sayfasına Git</a>
+					</div>
+				</div>
+			</div>
+		</div><!-- /!isEmployee approvals -->
+
+		<!-- ══════════════════════════════════════════════════════════════════ -->
+		<!-- ── Departman Ekibim ──────────────────────────────────────────────── -->
+		<!-- ══════════════════════════════════════════════════════════════════ -->
+		<div class="row g-3 mb-4" th:if="${teamMembers != null and !#lists.isEmpty(teamMembers)}">
+			<div class="col-12">
+				<div class="card shadow-sm">
+					<div class="card-header d-flex justify-content-between align-items-center">
+						<span>
+							<i class="bi bi-people-fill me-1 text-primary"></i>
+							<span th:text="${teamWidgetTitle}">Departman Ekibim</span>
+							<span th:if="${teamDeptName != null}"
+								  class="text-secondary fw-normal ms-1 small"
+								  th:text="'— ' + ${teamDeptName}"></span>
+						</span>
+						<span class="badge text-bg-primary rounded-pill"
+							  th:text="${teamMembers.size() + ' kişi'}">0 kişi</span>
+					</div>
+					<div class="card-body py-3">
+						<div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-2">
+							<div class="col" th:each="emp : ${teamMembers}">
+								<div class="team-member-card d-flex align-items-center gap-2 p-2 rounded border bg-white h-100">
+									<!-- Avatar -->
+									<div class="emp-avatar flex-shrink-0"
+										 th:data-initial="${emp.firstName.substring(0,1)}"
+										 th:text="${emp.firstName.substring(0,1) + emp.lastName.substring(0,1)}">AB</div>
+									<!-- Bilgiler -->
+									<div class="overflow-hidden">
+										<div class="fw-semibold text-truncate emp-card-name"
+											 th:text="${emp.firstName + ' ' + emp.lastName}">Ad Soyad</div>
+										<div class="text-secondary text-truncate emp-card-role"
+											 th:text="${emp.role != null ? emp.role.title : '—'}">Pozisyon</div>
+										<a th:href="'mailto:' + ${emp.email}"
+										   class="team-email-link text-secondary text-decoration-none"
+										   th:title="${emp.email}"
+										   th:text="${emp.email}">email</a>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ══════════════════════════════════════════════════════════════════ -->
+		<!-- ── Insights section ─────────────────────────────────────────────── -->
+		<!-- ══════════════════════════════════════════════════════════════════ -->
+
+		<p class="insights-section-title"><i class="bi bi-graph-up me-1"></i> Kurumsal Göstergeler</p>
+
+		<!-- Row: Recently Added Employees + Dept Distribution Chart -->
+		<div class="row g-3 mb-4">
+
+			<!-- Recently Added Employees -->
+			<div class="col-lg-7">
+				<div class="card h-100 shadow-sm">
+					<div class="card-header d-flex justify-content-between align-items-center">
+						<span><i class="bi bi-person-plus-fill me-1 text-primary"></i> Son Eklenen Çalışanlar</span>
+						<a th:href="@{/employees}" class="btn btn-sm btn-outline-primary py-0">Tümü →</a>
+					</div>
+					<div class="card-body p-0">
+						<div th:each="emp, iterStat : ${recentEmployees}"
+							 class="emp-row-item d-flex align-items-center gap-3 px-3 py-3"
+							 th:classappend="${!iterStat.last} ? ' border-bottom'">
+							<!-- Avatar -->
+							<div class="emp-avatar"
+								 th:data-initial="${emp.firstName.substring(0,1)}"
+								 th:text="${emp.firstName.substring(0,1) + emp.lastName.substring(0,1)}">AB</div>
+							<!-- Name + title -->
+							<div class="flex-grow-1 overflow-hidden">
+								<div class="fw-semibold text-truncate"
+									 th:text="${emp.firstName + ' ' + emp.lastName}">Ad Soyad</div>
+								<div class="text-secondary text-truncate text-xs"
+									 th:text="${emp.role != null ? emp.role.title : '—'}">Pozisyon</div>
+							</div>
+							<!-- Department badge -->
+							<span class="badge rounded-pill dept-pill"
+								  th:text="${emp.department != null ? emp.department.name : '—'}">Dept</span>
+							<!-- Hire date -->
+							<span class="text-secondary text-nowrap ms-1 hire-date-col"
+								  th:text="${emp.hireDate != null ? #temporals.format(emp.hireDate,'dd.MM.yyyy') : '—'}">—</span>
+						</div>
+						<div th:if="${recentEmployees == null || recentEmployees.isEmpty()}"
+							 class="text-center text-secondary py-5">
+							<i class="bi bi-people fs-2 opacity-25 d-block mb-2"></i>Kayıt yok.
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Department Distribution Doughnut Chart -->
+			<div class="col-lg-5">
+				<div class="card h-100 shadow-sm">
+					<div class="card-header">
+						<i class="bi bi-pie-chart-fill me-1 text-success"></i> Departman Dağılımı
+					</div>
+					<div class="card-body d-flex flex-column align-items-center justify-content-center gap-3 py-3">
+						<div class="dept-chart-wrap">
+							<canvas id="deptChart"></canvas>
+							<!-- Centre label -->
+							<div class="dept-chart-center">
+								<div class="fs-4 fw-bold" id="deptChartCenterCount" th:text="${totalEmployees}">—</div>
+								<div class="text-secondary text-xxs">çalışan</div>
+							</div>
+						</div>
+						<div id="deptLegend" class="w-100 px-1"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Active Projects Progress -->
+		<div class="row g-3 mb-4" th:if="${activeProjectItems != null && !activeProjectItems.isEmpty()}">
+			<div class="col-12">
+				<div class="card shadow-sm">
+					<div class="card-header d-flex justify-content-between align-items-center">
+						<span><i class="bi bi-kanban-fill me-1 text-warning"></i> Aktif Projeler
+							<span class="badge text-bg-warning ms-1"
+								  th:text="${activeProjectItems.size()}">0</span>
+						</span>
+						<a th:href="@{/projects}" class="btn btn-sm btn-outline-warning py-0">Tümü →</a>
+					</div>
+					<div class="card-body">
+						<div class="row g-3">
+							<div th:each="proj : ${activeProjectItems}" class="col-md-6 col-xl-4">
+								<div class="project-progress-card p-3 border">
+									<!-- Header: title + delayed badge -->
+									<div class="d-flex justify-content-between align-items-start mb-2 gap-2">
+										<div class="overflow-hidden">
+											<div class="fw-semibold text-truncate" th:text="${proj.title}">Proje</div>
+											<div class="text-secondary text-truncate text-xs"
+												 th:if="${proj.departmentName != null}"
+												 th:text="${proj.departmentName}">Dept</div>
+										</div>
+										<span th:if="${proj.daysDelayed > 0}"
+											  class="badge text-bg-danger text-nowrap flex-shrink-0"
+											  th:text="${proj.daysDelayed + ' gün gecikti'}">gecikti</span>
+										<span th:if="${proj.daysDelayed == 0}"
+											  th:class="${proj.progress >= 100} ? 'badge text-bg-success flex-shrink-0' : 'badge text-bg-light text-secondary flex-shrink-0'"
+											  th:text="${proj.progress >= 100} ? 'Tamamlandı' : 'Zamanında'">—</span>
+									</div>
+
+									<!-- Progress bar -->
+									<div class="d-flex align-items-center gap-2 mb-3">
+										<div class="progress flex-grow-1 progress-thin">
+											<div class="progress-bar"
+												 th:classappend="${proj.progress < 30} ? ' bg-danger' :
+												                  (${proj.progress < 60} ? ' bg-warning' : ' bg-success')"
+												 role="progressbar"
+												 aria-label="İlerleme durumu"
+												 th:style="'width:' + ${proj.progress} + '%'"
+												 th:attr="aria-valuenow=${proj.progress},aria-valuemin=0,aria-valuemax=100"></div>
+										</div>
+										<span class="fw-bold text-nowrap progress-pct"
+											  th:text="${proj.progress + '%'}">0%</span>
+									</div>
+
+									<!-- Footer: team size + deadline -->
+									<div class="d-flex justify-content-between align-items-center">
+										<span class="text-secondary text-xs">
+											<i class="bi bi-people me-1"></i>
+											<span th:text="${proj.teamSize + ' üye'}">0 üye</span>
+										</span>
+										<span class="text-secondary text-nowrap text-xs"
+											  th:if="${proj.deadline != null}">
+											<i class="bi bi-calendar3 me-1"></i>
+											<span th:text="${#temporals.format(proj.deadline,'dd.MM.yyyy')}">—</span>
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+
+	</div><!-- /isAuthenticated -->
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- ── Dashboard Insights JS ────────────────────────────────────────────── -->
+<script th:inline="javascript">
+/*<![CDATA[*/
+(function () {
+
+    // ── 1. Employee avatar & dept pill colors ──────────────────────────────
+    var palette = ['#4f46e5','#0ea5e9','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#f97316','#14b8a6'];
+
+    document.querySelectorAll('.emp-avatar').forEach(function (el) {
+        var code = ((el.dataset.initial || 'A').toUpperCase().charCodeAt(0) - 65 + 26) % 26;
+        el.style.background = palette[code % palette.length];
+    });
+
+    var pillIdx = 0;
+    document.querySelectorAll('.dept-pill').forEach(function (el) {
+        el.style.background = palette[pillIdx % palette.length];
+        pillIdx++;
+    });
+
+    // ── 2. Dept Distribution Doughnut Chart ────────────────────────────────
+    var deptLabels = /*[[${deptLabels}]]*/ [];
+    var deptData   = /*[[${deptCounts}]]*/ [];
+
+    var ctx = document.getElementById('deptChart');
+    if (ctx && deptLabels.length) {
+        var chartColors = palette.slice(0, deptLabels.length);
+        var total = deptData.reduce(function (a, b) { return a + b; }, 0);
+
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: deptLabels,
+                datasets: [{
+                    data: deptData,
+                    backgroundColor: chartColors,
+                    borderWidth: 3,
+                    borderColor: '#fff',
+                    hoverOffset: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: '68%',
+                animation: { animateRotate: true, duration: 800 },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                var pct = total > 0 ? Math.round(ctx.raw / total * 100) : 0;
+                                return '  ' + ctx.label + ': ' + ctx.raw + ' kişi (' + pct + '%)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Build legend below chart
+        var legend = document.getElementById('deptLegend');
+        if (legend) {
+            legend.innerHTML = deptLabels.map(function (label, i) {
+                var pct = total > 0 ? Math.round(deptData[i] / total * 100) : 0;
+                return '<div class="chart-legend-row">'
+                     + '<div class="d-flex align-items-center gap-2 overflow-hidden">'
+                     + '<span class="chart-legend-dot" style="background:' + chartColors[i] + '"></span>'
+                     + '<span class="text-truncate">' + label + '</span>'
+                     + '</div>'
+                     + '<span class="text-secondary text-nowrap ms-2">' + deptData[i] + '&nbsp;(' + pct + '%)</span>'
+                     + '</div>';
+            }).join('');
+        }
+    } else if (ctx) {
+        ctx.closest('.card-body').innerHTML =
+            '<div class="text-center text-secondary py-4">'
+            + '<i class="bi bi-pie-chart fs-1 opacity-25 d-block mb-2"></i>Veri yok.</div>';
+    }
+
+})();
+
+// ════════════════════════════════════════════════════════════════════════════
+// CANLI SAAT
+// ════════════════════════════════════════════════════════════════════════════
+(function () {
+    const clockEl = document.getElementById('live-clock');
+    if (!clockEl) return;
+    function tick() {
+        const now = new Date();
+        const h = String(now.getHours()).padStart(2, '0');
+        const m = String(now.getMinutes()).padStart(2, '0');
+        clockEl.textContent = h + ':' + m;
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+
+// ════════════════════════════════════════════════════════════════════════════
+// HAVA DURUMU (wttr.in — ücretsiz, API anahtarı gerekmez)
+// ════════════════════════════════════════════════════════════════════════════
+(function () {
+    const widget = document.getElementById('weather-widget');
+    if (!widget) return;
+
+    // WMO hava kodu → Türkçe etiket + Bootstrap icon + renk
+    function weatherInfo(code) {
+        const c = parseInt(code, 10);
+        if (c === 113) return { label: 'Güneşli',              icon: 'bi-sun-fill',                  color: '#f59e0b' };
+        if (c === 116) return { label: 'Parçalı Bulutlu',      icon: 'bi-cloud-sun-fill',            color: '#6b7280' };
+        if (c === 119) return { label: 'Bulutlu',              icon: 'bi-cloud-fill',                color: '#6b7280' };
+        if (c === 122) return { label: 'Kapalı',               icon: 'bi-clouds-fill',               color: '#4b5563' };
+        if (c === 143 || c === 248 || c === 260)
+                       return { label: 'Sisli',                icon: 'bi-cloud-fog2-fill',           color: '#9ca3af' };
+        if (c === 200 || c === 386 || c === 389 || c === 392 || c === 395)
+                       return { label: 'Gök Gürültülü',        icon: 'bi-cloud-lightning-rain-fill', color: '#7c3aed' };
+        if (c === 227 || c === 230)
+                       return { label: 'Kar Fırtınası',        icon: 'bi-cloud-snow-fill',           color: '#93c5fd' };
+        if (c >= 323 && c <= 338)
+                       return { label: 'Karlı',                icon: 'bi-cloud-snow-fill',           color: '#93c5fd' };
+        if (c === 179 || c === 182 || c === 185 || c === 317 || c === 320 || c === 362 || c === 365)
+                       return { label: 'Karla Karışık',        icon: 'bi-cloud-sleet-fill',          color: '#93c5fd' };
+        if (c === 350 || c === 374 || c === 377)
+                       return { label: 'Dolu',                 icon: 'bi-cloud-hail-fill',           color: '#3b82f6' };
+        if (c === 263 || c === 266 || c === 281 || c === 284)
+                       return { label: 'Çisenti',              icon: 'bi-cloud-drizzle-fill',        color: '#60a5fa' };
+        if (c === 305 || c === 308 || c === 356 || c === 359)
+                       return { label: 'Kuvvetli Yağmurlu',    icon: 'bi-cloud-rain-heavy-fill',     color: '#1d4ed8' };
+        if (c >= 176 && c <= 302)
+                       return { label: 'Yağmurlu',             icon: 'bi-cloud-rain-fill',           color: '#3b82f6' };
+        if (c >= 353 && c <= 368)
+                       return { label: 'Sağanaklı',            icon: 'bi-cloud-rain-fill',           color: '#3b82f6' };
+        return         { label: 'Değişken',                    icon: 'bi-cloud-fill',                color: '#6b7280' };
+    }
+
+    function renderWeather(label, icon, color, city, tempC) {
+        widget.innerHTML =
+            `<i class="bi ${icon} weather-icon me-1" style="color:${color}"></i>` +
+            `<span>${label}</span>` +
+            `<span class="info-sep mx-1">·</span>` +
+            `<i class="bi bi-geo-alt me-1"></i><span>${city}</span>` +
+            `<span class="info-sep mx-1">·</span>` +
+            `<span>${tempC}°C</span>`;
+    }
+
+    function fetchWeather(lat, lon) {
+        const url = (lat !== null)
+            ? `https://wttr.in/${lat},${lon}?format=j1`
+            : 'https://wttr.in/?format=j1';
+
+        fetch(url)
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(data => {
+                const cond   = data.current_condition[0];
+                const area   = data.nearest_area[0];
+                const code   = cond.weatherCode;
+                const tempC  = cond.temp_C;
+                const city   = area.areaName[0].value;
+                const info   = weatherInfo(code);
+                renderWeather(info.label, info.icon, info.color, city, tempC);
+            })
+            .catch(() => {
+                widget.innerHTML =
+                    '<i class="bi bi-cloud-slash me-1 opacity-50"></i>' +
+                    '<span class="opacity-50">Hava durumu alınamadı</span>';
+            });
+    }
+
+    // Önce tarayıcı konum iznini dene; reddedilirse IP'ye göre devam et
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            pos => fetchWeather(
+                pos.coords.latitude.toFixed(4),
+                pos.coords.longitude.toFixed(4)
+            ),
+            ()  => fetchWeather(null, null),
+            { timeout: 5000 }
+        );
+    } else {
+        fetchWeather(null, null);
+    }
+})();
+/*]]>*/
+</script>
+
+<!-- ── Notification Bell JS ─────────────────────────────────────────────── -->
+<script>
+(function () {
+    var bellBtn  = document.getElementById('notifBellBtn');
+    if (!bellBtn) return;
+
+    var empId    = bellBtn.dataset.empId;
+    var panel    = document.getElementById('notifPanel');
+    var badge    = document.getElementById('notifBadge');
+    var listEl   = document.getElementById('notifList');
+    var markAll  = document.getElementById('notifMarkAll');
+    var panelOpen = false;
+    var loaded   = false;
+
+    var csrfToken  = (document.querySelector('meta[name="_csrf"]')  || {}).content || '';
+    var csrfHeader = (document.querySelector('meta[name="_csrf_header"]') || {}).content || 'X-CSRF-TOKEN';
+
+    function escHtml(s) {
+        return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function timeAgo(iso) {
+        if (!iso) return '';
+        var diff = Math.floor((Date.now() - new Date(iso)) / 1000);
+        if (diff < 60)    return 'Az önce';
+        if (diff < 3600)  return Math.floor(diff / 60) + ' dk önce';
+        if (diff < 86400) return Math.floor(diff / 3600) + ' sa önce';
+        return Math.floor(diff / 86400) + ' gün önce';
+    }
+
+    function loadCount() {
+        if (!empId) return;
+        fetch('/api/notifications?employeeId=' + empId + '&unreadOnly=true&size=50')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var count = (data.list || []).length;
+                if (count > 0) {
+                    badge.textContent = count > 99 ? '99+' : count;
+                    badge.classList.remove('d-none');
+                } else {
+                    badge.classList.add('d-none');
+                }
+            })
+            .catch(function () {});
+    }
+
+    function loadNotifications() {
+        listEl.innerHTML = '<div class="notif-empty">Yükleniyor…</div>';
+        if (!empId) return;
+        fetch('/api/notifications?employeeId=' + empId + '&size=20')
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var items = data.list || [];
+                if (!items.length) {
+                    listEl.innerHTML = '<div class="notif-empty"><i class="bi bi-bell-slash d-block fs-4 mb-1 opacity-25"></i>Bildirim yok</div>';
+                    return;
+                }
+                listEl.innerHTML = items.map(function (n) {
+                    return '<div class="notif-item' + (n.read ? '' : ' notif-item--unread') + '" data-id="' + n.id + '">'
+                         + '<div class="notif-msg">' + escHtml(n.message) + '</div>'
+                         + '<div class="notif-time">' + timeAgo(n.createdAt) + '</div>'
+                         + '</div>';
+                }).join('');
+            })
+            .catch(function () {
+                listEl.innerHTML = '<div class="notif-empty notif-error"><i class="bi bi-exclamation-circle me-1"></i>Yüklenemedi</div>';
+            });
+    }
+
+    function openPanel() {
+        panel.style.display = 'flex';
+        panelOpen = true;
+        if (!loaded) { loadNotifications(); loaded = true; }
+    }
+
+    function closePanel() {
+        panel.style.display = 'none';
+        panelOpen = false;
+    }
+
+    bellBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (panelOpen) { closePanel(); } else { openPanel(); loadCount(); }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (panelOpen && !panel.contains(e.target) && e.target !== bellBtn) closePanel();
+    });
+
+    if (markAll) {
+        markAll.addEventListener('click', function () {
+            if (!empId) return;
+            var headers = { 'Content-Type': 'application/json' };
+            if (csrfToken) headers[csrfHeader] = csrfToken;
+            fetch('/api/notifications/read-all?employeeId=' + empId, { method: 'PATCH', headers: headers })
+                .then(function () { loaded = false; loadNotifications(); loadCount(); })
+                .catch(function () {});
+        });
+    }
+
+    loadCount();
+    setInterval(loadCount, 60000);
+})();
+</script>
+</body>
+</html>

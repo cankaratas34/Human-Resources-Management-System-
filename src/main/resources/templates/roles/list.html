@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<title>Roller — HRMS</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+	<link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+
+	<div th:if="${infoMessage}"
+		 th:class="${alertSuccess} ? 'alert alert-success' : 'alert alert-warning'"
+		 th:text="${infoMessage}"></div>
+
+	<div class="page-header">
+		<h4><i class="bi bi-shield-check"></i> Roller</h4>
+		<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#roleModal">
+			<i class="bi bi-plus-lg me-1"></i> Yeni Rol Ekle
+		</button>
+	</div>
+
+	<!-- Filtre -->
+	<section class="card shadow-sm mb-4">
+		<div class="card-header">Filtre</div>
+		<div class="card-body">
+			<form th:action="@{/roles}" method="get" class="row g-2 align-items-end">
+				<div class="col-md-4">
+					<label class="form-label" for="roleKeyword">Unvan</label>
+					<input class="form-control" id="roleKeyword" name="keyword" type="text"
+						   placeholder="Unvan ara..." th:value="${keyword}"/>
+				</div>
+				<div class="col-md-4">
+					<label class="form-label" for="roleDept">Departman</label>
+					<select class="form-select" id="roleDept" name="deptFilter" title="Departman filtresi">
+						<option value="" th:selected="${deptFilter == null}">Tümü</option>
+						<option th:each="d : ${departmentChoices}"
+								th:value="${d.id}"
+								th:text="${d.name}"
+								th:selected="${deptFilter != null && deptFilter == d.id}"></option>
+					</select>
+				</div>
+				<div class="col-md-4 d-flex gap-2">
+					<button class="btn btn-primary flex-grow-1" type="submit">
+						<i class="bi bi-funnel me-1"></i>Filtrele
+					</button>
+					<a th:href="@{/roles}" class="btn btn-outline-secondary">Temizle</a>
+				</div>
+			</form>
+		</div>
+	</section>
+
+	<section class="card shadow-sm">
+		<div class="card-header d-flex justify-content-between align-items-center">
+			<span>Rol listesi</span>
+			<span class="badge text-bg-secondary" th:text="${roles != null ? roles.size() + ' kayıt' : ''}"></span>
+		</div>
+		<div class="table-responsive">
+			<table class="table table-hover mb-0">
+				<thead class="table-light">
+				<tr>
+					<th>Unvan</th>
+					<th>Departman</th>
+					<th>Min Maaş</th>
+					<th>Maks Maaş</th>
+					<th>Durum</th>
+					<th class="text-end">İşlemler</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="r : ${roles}"
+					th:unless="${r.title != null and #strings.containsIgnoreCase(r.title, 'sistem yönetici')}">
+					<td th:text="${r.title}">Unvan</td>
+					<td th:text="${r.department != null ? r.department.name : '-'}">Departman</td>
+					<td th:text="${r.baseSalaryMin != null ? r.baseSalaryMin : '-'}">—</td>
+					<td th:text="${r.baseSalaryMax != null ? r.baseSalaryMax : '-'}">—</td>
+					<td>
+						<span th:class="${r.active} ? 'badge text-bg-success' : 'badge text-bg-secondary'"
+							  th:text="${r.active} ? 'Aktif' : 'Pasif'"></span>
+					</td>
+					<td class="text-end">
+						<a class="btn btn-sm btn-outline-primary"
+						   th:href="@{/roles(editId=${r.id})}">Düzenle</a>
+						<form class="d-inline" th:action="@{/roles/delete/{id}(id=${r.id})}" method="post"
+							  onsubmit="return confirm('Bu rolü silmek istediğinize emin misiniz?');">
+							<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+							<button class="btn btn-sm btn-outline-danger" type="submit">Sil</button>
+						</form>
+					</td>
+				</tr>
+				<tr th:if="${roles == null || roles.isEmpty()}">
+					<td colspan="6" class="text-center text-secondary">Kayıt yok.</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+</main>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="roleModal" tabindex="-1"
+	 th:attr="data-auto-show=${roleForm != null && roleForm.id != null}">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">
+					<i class="bi bi-shield-check me-2"></i>
+					<span th:text="${roleForm != null && roleForm.id != null} ? 'Rol Güncelle' : 'Yeni Rol Ekle'"></span>
+				</h5>
+				<a class="btn-close" th:href="@{/roles}" aria-label="Kapat"></a>
+			</div>
+			<form th:action="@{/roles/save}" method="post" id="roleForm">
+				<div class="modal-body">
+					<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+					<input type="hidden" name="id" th:value="${roleForm != null ? roleForm.id : ''}"/>
+					<div id="internSalaryError" class="alert alert-warning d-none">
+						Biz stajyerlere ücret ödemeyen bir firmayız.
+					</div>
+					<div class="row g-3">
+						<div class="col-md-6">
+							<label class="form-label" for="title">Unvan <span class="text-danger">*</span></label>
+							<input class="form-control" id="title" name="title"
+								   th:value="${roleForm != null ? roleForm.title : ''}" required placeholder="Örn: Yazılım Mühendisi"/>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label" for="departmentId">Departman</label>
+							<select class="form-select" id="departmentId" name="departmentId">
+								<option value="">Seçiniz…</option>
+								<option th:each="d : ${departmentChoices}"
+										th:value="${d.id}"
+										th:text="${d.name}"
+										th:selected="${roleForm != null && roleForm.department != null && roleForm.department.id == d.id}"></option>
+							</select>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label" for="baseSalaryMin">Min Maaş (₺)</label>
+							<input class="form-control" id="baseSalaryMin" name="baseSalaryMin" type="number" step="0.01" min="0"
+								   th:value="${roleForm != null ? roleForm.baseSalaryMin : ''}" placeholder="0.00"/>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label" for="baseSalaryMax">Maks Maaş (₺)</label>
+							<input class="form-control" id="baseSalaryMax" name="baseSalaryMax" type="number" step="0.01" min="0"
+								   th:value="${roleForm != null ? roleForm.baseSalaryMax : ''}" placeholder="0.00"/>
+						</div>
+						<div class="col-12">
+							<label class="form-label" for="jobDescription">İş Tanımı</label>
+							<textarea class="form-control" id="jobDescription" name="jobDescription" rows="3"
+									  placeholder="Bu rol için kısa bir iş tanımı girin…"
+									  th:text="${roleForm != null ? roleForm.jobDescription : ''}"></textarea>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<a class="btn btn-secondary" th:href="@{/roles}">İptal</a>
+					<button class="btn btn-success" type="submit">
+						<i class="bi bi-check-lg me-1"></i> Kaydet
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+	document.addEventListener('DOMContentLoaded', function () {
+		var el = document.getElementById('roleModal');
+		if (el && el.dataset.autoShow === 'true') {
+			new bootstrap.Modal(el).show();
+		}
+
+		document.getElementById('roleForm').addEventListener('submit', function (e) {
+			var title = document.getElementById('title').value.toLowerCase();
+			var minVal = parseFloat(document.getElementById('baseSalaryMin').value) || 0;
+			var maxVal = parseFloat(document.getElementById('baseSalaryMax').value) || 0;
+			var errDiv = document.getElementById('internSalaryError');
+
+			if (title.includes('stajyer') && (minVal > 0 || maxVal > 0)) {
+				e.preventDefault();
+				errDiv.classList.remove('d-none');
+			} else {
+				errDiv.classList.add('d-none');
+			}
+		});
+	});
+</script>
+</body>
+</html>

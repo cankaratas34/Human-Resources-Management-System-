@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<title>Yardım — HRMS</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+	<link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+	<h1 class="h3 mb-3">Mimari Özeti</h1>
+	<ul class="list-group shadow-sm mb-4">
+		<li class="list-group-item"><strong>Controller</strong>: Web ve REST uçları; iş kuralı içermez.</li>
+		<li class="list-group-item"><strong>Service / ServiceImpl</strong>: Tüm iş akışı ve loglama burada toplanır.</li>
+		<li class="list-group-item"><strong>GenericRepository</strong>: Ortak JPA ve Specification desteği.</li>
+		<li class="list-group-item"><strong>Entity &amp; DTO</strong>: Kalıcı model ile API/ekran modeli ayrı tutulur.</li>
+		<li class="list-group-item"><strong>Mapper</strong>: Dönüşümler tek yerde yönetilir.</li>
+		<li class="list-group-item"><strong>ServiceResponse</strong>: Başarı durumu, mesaj, tek kayıt, liste, sayfalama ve
+			isteğe bağlı kullanıcı özeti için ortak zarf.
+		</li>
+	</ul>
+	<p class="text-secondary">REST uçları <code>/api/**</code> altında Swagger üzerinden denenebilir. Thymeleaf
+		sayfaları oturum açtıktan sonra kullanılır.</p>
+	<a class="btn btn-outline-primary" th:href="@{/}">Ana sayfa</a>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

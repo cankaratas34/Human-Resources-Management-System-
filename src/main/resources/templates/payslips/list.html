@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Bordrolar — HRMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/css/styles.css}" rel="stylesheet"/>
+</head>
+<body>
+<div class="d-flex">
+<div th:replace="~{fragments/nav :: sidebar}"></div>
+<main class="flex-grow-1 p-4 pb-5">
+    <div th:if="${infoMessage}" th:class="${alertSuccess} ? 'alert alert-success' : 'alert alert-warning'"
+         th:text="${infoMessage}"></div>
+
+    <div class="page-header">
+        <h4><i class="bi bi-cash-stack"></i> Bordrolar</h4>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#payslipModal">
+            <i class="bi bi-plus-lg me-1"></i> Yeni Bordro Oluştur
+        </button>
+    </div>
+
+    <section class="card shadow-sm mb-4">
+        <div class="card-header">Filtre</div>
+        <div class="card-body">
+            <form class="row g-2 align-items-end" th:action="@{/payslips}" method="get">
+                <input type="hidden" name="size" th:value="${pageSize}"/>
+                <div class="col-md-5">
+                    <label class="form-label" for="keyword">İsim Soyisim</label>
+                    <input class="form-control" id="keyword" name="keyword" type="text"
+                           th:value="${keyword}" placeholder="Çalışan adıyla ara…"/>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary w-100" type="submit">Ara</button>
+                </div>
+                <div class="col-md-3">
+                    <a class="btn btn-outline-secondary w-100" th:href="@{/payslips(size=${pageSize})}">Temizle</a>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Bordro listesi</span>
+            <span class="badge text-bg-light" th:if="${response.pagination != null}"
+                  th:text="'Toplam ' + ${response.pagination.totalElements} + ' kayıt'"></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Çalışan</th>
+                    <th>Dönem</th>
+                    <th class="text-end">Baz Maaş</th>
+                    <th class="text-end">Prim</th>
+                    <th class="text-end">Kesinti</th>
+                    <th class="text-end">Net Maaş</th>
+                    <th>Ödeme Tarihi</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${response.list}">
+                    <td th:text="${row.employeeName}">Ad Soyad</td>
+                    <td th:text="${row.payPeriodYear + '/' + row.payPeriodMonth}">2024/1</td>
+                    <td class="text-end" th:text="${#numbers.formatDecimal(row.basicSalary, 1, 2)}">0.00</td>
+                    <td class="text-end" th:text="${#numbers.formatDecimal(row.bonusAmount, 1, 2)}">0.00</td>
+                    <td class="text-end" th:text="${#numbers.formatDecimal(row.deductionAmount, 1, 2)}">0.00</td>
+                    <td class="text-end fw-bold" th:text="${row.netSalary != null ? #numbers.formatDecimal(row.netSalary, 1, 2) : '—'}">0.00</td>
+                    <td th:text="${row.paymentDate}">2024-01-01</td>
+                </tr>
+                <tr th:if="${response.list == null || response.list.isEmpty()}">
+                    <td colspan="7" class="text-center text-secondary">Kayıt yok.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer d-flex justify-content-between align-items-center"
+             th:if="${response.pagination != null && response.pagination.totalPages > 1}">
+            <a class="btn btn-sm btn-outline-secondary"
+               th:classappend="${response.pagination.page == 0} ? ' disabled'"
+               th:href="@{/payslips(page=${response.pagination.page - 1}, size=${pageSize}, keyword=${keyword})}">Önceki</a>
+            <span th:text="'Sayfa ' + (${response.pagination.page} + 1) + ' / ' + ${response.pagination.totalPages}"></span>
+            <a class="btn btn-sm btn-outline-secondary"
+               th:classappend="${response.pagination.page + 1 >= response.pagination.totalPages} ? ' disabled'"
+               th:href="@{/payslips(page=${response.pagination.page + 1}, size=${pageSize}, keyword=${keyword})}">Sonraki</a>
+        </div>
+    </section>
+</main>
+</div>
+
+<!-- Yeni Bordro Modal -->
+<div class="modal fade" id="payslipModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-cash-stack me-2"></i> Yeni Bordro Oluştur</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <form th:action="@{/payslips/create}" method="post" id="payslipForm">
+                <div class="modal-body">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="empId">Çalışan <span class="text-danger">*</span></label>
+                            <select class="form-select" id="empId" name="employeeId" required>
+                                <option value="" disabled selected>Seçiniz…</option>
+                                <option th:each="e : ${employeeChoices}"
+                                        th:value="${e.id}"
+                                        th:data-salary="${e.role != null and e.role.minSalary != null ? e.role.minSalary : ''}"
+                                        th:text="${e.firstName + ' ' + e.lastName}"></option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="payYear">Yıl <span class="text-danger">*</span></label>
+                            <input class="form-control" id="payYear" name="payPeriodYear" type="number"
+                                   th:value="${currentYear}" readonly required/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="payMonth">Ay <span class="text-danger">*</span></label>
+                            <input class="form-control" id="payMonth" name="payPeriodMonth" type="number"
+                                   th:value="${currentMonth}" readonly required/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="basicSalary">Baz Maaş (₺) <span class="text-danger">*</span></label>
+                            <input class="form-control" id="basicSalary" name="basicSalary"
+                                   type="number" step="0.01" min="0" required placeholder="Çalışan seçince yüklenir"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="bonusAmount">Prim (₺)</label>
+                            <input class="form-control" id="bonusAmount" name="bonusAmount"
+                                   type="number" step="0.01" min="0" value="0" placeholder="0.00"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="deductionAmount">Kesinti (₺)</label>
+                            <input class="form-control" id="deductionAmount" name="deductionAmount"
+                                   type="number" step="0.01" min="0" value="0" placeholder="0.00"/>
+                            <div id="deductionError" class="text-danger small d-none-initial">
+                                Kesinti, prim tutarını aşamaz.
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="paymentDate">Ödeme Tarihi</label>
+                            <input class="form-control" id="paymentDate" name="paymentDate" type="date"
+                                   th:value="${currentPaymentDate}" readonly/>
+                            <div class="form-text">Ödeme tarihi her zaman ayın 30'udur.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button class="btn btn-success" type="submit">
+                        <i class="bi bi-check-lg me-1"></i> Kaydet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+	document.addEventListener('DOMContentLoaded', function () {
+		var empSel        = document.getElementById('empId');
+		var salaryInput   = document.getElementById('basicSalary');
+		var bonusInput    = document.getElementById('bonusAmount');
+		var deductInput   = document.getElementById('deductionAmount');
+		var deductError   = document.getElementById('deductionError');
+		var payslipForm   = document.getElementById('payslipForm');
+
+		// Çalışan seçilince baz maaşı otomatik doldur
+		if (empSel) {
+			empSel.addEventListener('change', function () {
+				var selected = empSel.options[empSel.selectedIndex];
+				var salary   = selected ? selected.dataset.salary : '';
+				if (salary) {
+					salaryInput.value = parseFloat(salary).toFixed(2);
+				} else {
+					salaryInput.value = '';
+				}
+			});
+		}
+
+		// Kesinti > prim ise uyarı göster ve kaydetmeyi engelle
+		function validateDeduction() {
+			var bonus    = parseFloat(bonusInput.value)  || 0;
+			var deduct   = parseFloat(deductInput.value) || 0;
+			if (deduct > bonus) {
+				deductError.style.display = 'block';
+				deductInput.classList.add('is-invalid');
+				return false;
+			}
+			deductError.style.display = 'none';
+			deductInput.classList.remove('is-invalid');
+			return true;
+		}
+
+		if (deductInput) deductInput.addEventListener('input', validateDeduction);
+		if (bonusInput)  bonusInput.addEventListener('input',  validateDeduction);
+
+		if (payslipForm) {
+			payslipForm.addEventListener('submit', function (e) {
+				if (!validateDeduction()) {
+					e.preventDefault();
+					alert('Kesinti tutarı, prim tutarını aşamaz.');
+				}
+			});
+		}
+	});
+</script>
+</body>
+</html>
